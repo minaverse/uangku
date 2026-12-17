@@ -892,7 +892,6 @@ private fun SettingOptionRow(label: String, selected: Boolean, onClick: () -> Un
     }
 }
 
-@Composable
 /** Open an external link (Telegram/GitHub/website); never crash if no app handles it. */
 private fun openUrl(context: android.content.Context, url: String) {
     runCatching {
