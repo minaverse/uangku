@@ -335,6 +335,8 @@ class AppStrings {
     lateinit var scanGallery: String
     lateinit var scanning: String
     lateinit var scanFailed: String
+    lateinit var cameraPermissionDenied: String
+    lateinit var galleryPermissionDenied: String
     lateinit var scanHint: String
     lateinit var useThisAmount: String
     lateinit var reminderTitle: String
@@ -693,6 +695,8 @@ val IdStrings = AppStrings().apply {
     scanGallery = "Pilih dari Galeri"
     scanning = "Membaca struk..."
     scanFailed = "Struknya belum terbaca. Coba foto lebih jelas, atau catat manual ya."
+    cameraPermissionDenied = "Izin kamera dibutuhkan buat foto struk. Aktifkan izin kamera UangKu di pengaturan HP ya."
+    galleryPermissionDenied = "Izin galeri dibutuhkan buat pilih foto struk. Aktifkan izin foto UangKu di pengaturan HP ya."
     scanHint = "Foto struk belanjamu, nominal totalnya kami bacakan. Kamu tetap bisa mengubahnya sebelum simpan."
     useThisAmount = "Pakai Nominal Ini"
     reminderTitle = "Pengingat Harian"
@@ -1033,6 +1037,8 @@ val EnStrings = AppStrings().apply {
     scanGallery = "Choose from Gallery"
     scanning = "Reading receipt..."
     scanFailed = "Couldn't read that receipt. Try a clearer photo, or record it manually."
+    cameraPermissionDenied = "Camera permission is needed to photograph a receipt. Please allow camera access for UangKu in your phone settings."
+    galleryPermissionDenied = "Gallery permission is needed to pick a receipt photo. Please allow photo access for UangKu in your phone settings."
     scanHint = "Snap your receipt and we'll read the total. You can still edit it before saving."
     useThisAmount = "Use This Amount"
     reminderTitle = "Daily Reminder"

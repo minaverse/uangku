@@ -1,5 +1,7 @@
 package tech.minaverse.uangku
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -122,71 +124,132 @@ object ScanIcons {
 private data class ReceiptAmount(val amount: Long, val rank: Int)
 
 private val ReceiptAmountRegex = Regex(
-    """(?i)(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{4,})(?:\s*,-)?"""
+    """(?i)(?<!\d)(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{4,7})(?!\d)(?:\s*,-)?"""
 )
 
 private fun parseReceiptNumber(token: String): Long? {
+    // Reject long digit strings (reference numbers, phone fragments, IDs):
+    // a plausible receipt total has at most 7 digits.
+    if (token.count { it.isDigit() } > 7) return null
     val value = when {
-        // Indonesian decimal tail: 25.000,00 or 25,00
+        // Indonesian decimal tail: 25.000,00 or 140.200,00
         token.contains(',') && token.substringAfterLast(',').length == 2 ->
             token.substringBeforeLast(',').replace(".", "").replace(",", "")
-        // English decimal tail without thousand groups: 25.00
+        // English decimal tail: 25.00 or 140,200.00
         token.count { it == '.' } == 1 && token.substringAfterLast('.').length == 2 ->
-            token.substringBeforeLast('.')
+            token.substringBeforeLast('.').replace(",", "")
+        // Thousand separators, dot or comma: 140.200 / 140,200
         else -> token.replace(".", "").replace(",", "")
     }
     return value.toLongOrNull()
 }
 
 private fun receiptLineRank(lowerLine: String): Int = when {
-    "grand" in lowerLine -> 4
-    "total" in lowerLine && "sub" !in lowerLine -> 3
-    "jumlah" in lowerLine || "tagihan" in lowerLine -> 2
-    "bayar" in lowerLine || "tunai" in lowerLine || "cash" in lowerLine -> 1
+    "grand total" in lowerLine || "total paid" in lowerLine ||
+        "total bayar" in lowerLine || "jumlah bayar" in lowerLine ||
+        "total pembayaran" in lowerLine -> 5
+    "subtotal" in lowerLine || "sub total" in lowerLine -> 1
+    "total" in lowerLine -> 4
+    "jumlah" in lowerLine || "tagihan" in lowerLine -> 3
+    "bayar" in lowerLine || "tunai" in lowerLine || "cash" in lowerLine ||
+        "qris" in lowerLine || "debit" in lowerLine || "kredit" in lowerLine -> 2
     else -> 0
 }
 
-private fun isExcludedReceiptLine(lowerLine: String): Boolean =
-    "kembali" in lowerLine || "change" in lowerLine ||
-        "telp" in lowerLine || "telepon" in lowerLine || "phone" in lowerLine ||
-        "npwp" in lowerLine || "tanggal" in lowerLine || "date" in lowerLine
+private val ReceiptDateRegex = Regex("""\d{1,2}[/-]\d{1,2}[/-]\d{2,4}""")
+private val ReceiptPhoneRegex = Regex("""\d{3,4}-\d{3,4}-\d{3,4}""")
+
+private fun isExcludedReceiptLine(lowerLine: String): Boolean {
+    // Tax breakdown lines (DPP/PPN/PB1) sit right under the total on
+    // Indonesian minimarket receipts and must never win over TOTAL.
+    val keywords = listOf(
+        "dpp", "ppn", "pb1", "pajak", "tax", "nilai lain",
+        "changes", "change", "kembali", "kembalian",
+        "item sold", "total item", "total qty", "qty", "# item",
+        "telp", "telepon", "phone", "wa business", "whatsapp",
+        "npwp", "tanggal", "date", "antrian", "queue"
+    )
+    if (keywords.any { it in lowerLine }) return true
+    if (ReceiptPhoneRegex.containsMatchIn(lowerLine)) return true
+    // Date/time header lines, unless they also carry a total.
+    if (ReceiptDateRegex.containsMatchIn(lowerLine) &&
+        receiptLineRank(lowerLine) == 0
+    ) return true
+    return false
+}
+
+private fun receiptAmountsIn(line: String): List<Long> {
+    val amounts = mutableListOf<Long>()
+    for (match in ReceiptAmountRegex.findAll(line)) {
+        val token = match.groupValues[1]
+        val amount = parseReceiptNumber(token) ?: continue
+        if (amount < 500L) continue
+        // A bare 4-digit year (no separator) is not an amount.
+        if (token.length == 4 && amount in 1900L..2099L) continue
+        amounts.add(amount)
+    }
+    return amounts
+}
+
+private fun cleanMerchantLine(line: String): String =
+    line.trim().trimStart { !it.isLetter() }.trim()
 
 private fun receiptMerchant(lines: List<String>): String {
-    for (line in lines.take(6)) {
+    val head = lines.take(8).map { cleanMerchantLine(it) }.filter { it.isNotEmpty() }
+    val storeHints = listOf(
+        "mart", "store", "shop", "toko", "minimarket", "supermarket",
+        "swalayan", "resto", "cafe", "warung", "kedai", "apotek",
+        "indomaret", "alfamart", "familymart", "lawson", "circle k"
+    )
+    // Prefer an obvious store-name line near the top (e.g. "FamilyMart").
+    for (line in head) {
+        val lower = line.lowercase()
+        if (storeHints.any { it in lower } && line.count { it.isLetter() } >= 3) {
+            return line.take(48)
+        }
+    }
+    val skip = listOf(
+        "store", "cashier", "kasir", "receipt", "struk", "sales",
+        "tanggal", "date", "telp", "npwp", "jalan", "jl.", "no.", "pt "
+    )
+    for (line in head) {
         val lower = line.lowercase()
         val letters = line.count { it.isLetter() }
         val digits = line.count { it.isDigit() }
         if (letters < 3) continue
         if (digits > letters / 2) continue
-        if ("total" in lower || "struk" in lower || "receipt" in lower ||
-            "kasir" in lower || "telp" in lower || "npwp" in lower
-        ) continue
-        return line.trim().take(48)
+        if (":" in line) continue
+        if (skip.any { it in lower }) continue
+        if (ReceiptDateRegex.containsMatchIn(line)) continue
+        return line.take(48)
     }
     return ""
 }
 
 /**
  * Extracts (total amount, merchant) from OCR text, or null when no plausible
- * amount is found. Prefers amounts on total/grand/bayar lines, otherwise the
- * largest amount; change ("kembali") lines are always excluded.
+ * amount is found. Strong priority to amounts on TOTAL / TOTAL PAID /
+ * GRAND TOTAL / JUMLAH BAYAR lines; tax (DPP/PPN/PB1), change, item-count,
+ * phone and long reference-number lines are excluded.
  */
 private fun parseReceiptText(text: String): Pair<Long, String>? {
     val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
     if (lines.isEmpty()) return null
     val candidates = mutableListOf<ReceiptAmount>()
-    for (line in lines) {
+    for ((index, line) in lines.withIndex()) {
         val lower = line.lowercase()
         if (isExcludedReceiptLine(lower)) continue
         val rank = receiptLineRank(lower)
-        for (match in ReceiptAmountRegex.findAll(line)) {
-            val token = match.groupValues[1]
-            val amount = parseReceiptNumber(token) ?: continue
-            if (amount < 100L) continue
-            // A bare 4-digit year (no separator) is not an amount.
-            if (token.length == 4 && amount in 1900L..2099L) continue
-            candidates.add(ReceiptAmount(amount, rank))
+        val amounts = receiptAmountsIn(line)
+        if (amounts.isEmpty() && rank >= 4) {
+            // OCR sometimes splits "TOTAL" and its amount onto two lines.
+            val next = lines.getOrNull(index + 1) ?: continue
+            if (!isExcludedReceiptLine(next.lowercase())) {
+                receiptAmountsIn(next).forEach { candidates.add(ReceiptAmount(it, rank)) }
+            }
+            continue
         }
+        amounts.forEach { candidates.add(ReceiptAmount(it, rank)) }
     }
     if (candidates.isEmpty()) return null
     val preferred = candidates.filter { it.rank > 0 }
@@ -215,6 +278,7 @@ fun ScanScreen(
     var foundAmount by remember { mutableStateOf<Long?>(null) }
     var foundMerchant by remember { mutableStateOf("") }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
 
     val recognizer = remember {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -226,6 +290,7 @@ fun ScanScreen(
     fun processImage(image: InputImage) {
         scanning = true
         failed = false
+        notice = null
         foundAmount = null
         recognizer.process(image)
             .addOnSuccessListener { result ->
@@ -265,16 +330,74 @@ fun ScanScreen(
     }
 
     fun launchCamera() {
-        val uri = runCatching {
+        notice = null
+        // Everything is wrapped: on some OEM builds (HyperOS) launching the
+        // camera intent can throw (no camera app, URI grant refused, ...),
+        // and that must surface as a message, never a crash.
+        val launched = runCatching {
             val dir = File(context.cacheDir, "receipts").apply { mkdirs() }
             val file = File(dir, "receipt_${System.currentTimeMillis()}.jpg")
-            FileProvider.getUriForFile(context, "tech.minaverse.uangku.fileprovider", file)
-        }.getOrNull()
-        if (uri == null) {
-            failed = true
-        } else {
+            val uri = FileProvider.getUriForFile(
+                context, "tech.minaverse.uangku.fileprovider", file
+            )
             pendingCameraUri = uri
             cameraLauncher.launch(uri)
+        }.isSuccess
+        if (!launched) {
+            pendingCameraUri = null
+            failed = true
+        }
+    }
+
+    fun launchGallery() {
+        notice = null
+        val launched = runCatching { galleryLauncher.launch("image/*") }.isSuccess
+        if (!launched) failed = true
+    }
+
+    // Runtime permission popups: CAMERA before opening the camera (declaring
+    // CAMERA in the manifest makes ACTION_IMAGE_CAPTURE require the grant,
+    // and HyperOS enforces it strictly), READ_MEDIA_IMAGES before gallery.
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) launchCamera() else notice = s.cameraPermissionDenied
+    }
+    val galleryPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) launchGallery() else notice = s.galleryPermissionDenied
+    }
+
+    fun onCameraClicked() {
+        if (scanning) return
+        notice = null
+        failed = false
+        if (context.checkSelfPermission(Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            launchCamera()
+        } else {
+            val asked = runCatching {
+                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            }.isSuccess
+            if (!asked) notice = s.cameraPermissionDenied
+        }
+    }
+
+    fun onGalleryClicked() {
+        if (scanning) return
+        notice = null
+        failed = false
+        if (context.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            launchGallery()
+        } else {
+            val asked = runCatching {
+                galleryPermissionLauncher.launch(Manifest.permission.READ_MEDIA_IMAGES)
+            }.isSuccess
+            if (!asked) notice = s.galleryPermissionDenied
         }
     }
 
@@ -356,6 +479,17 @@ fun ScanScreen(
                             color = p.textPrimary, textAlign = TextAlign.Center
                         )
                     }
+                    notice != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = AppIcons.Warning, contentDescription = null,
+                            tint = p.danger, modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            notice!!, color = p.danger,
+                            fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center
+                        )
+                    }
                     failed -> Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = AppIcons.Warning, contentDescription = null,
@@ -389,14 +523,14 @@ fun ScanScreen(
                     text = s.scanCamera,
                     icon = ScanIcons.Camera,
                     enabled = !scanning,
-                    onClick = { launchCamera() }
+                    onClick = { onCameraClicked() }
                 )
             }
             SoftButton(
                 text = s.scanGallery,
                 icon = ScanIcons.Image,
                 modifier = Modifier.weight(1f).height(56.dp),
-                onClick = { if (!scanning) galleryLauncher.launch("image/*") }
+                onClick = { onGalleryClicked() }
             )
         }
         Spacer(Modifier.height(10.dp))

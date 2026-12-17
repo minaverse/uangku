@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -532,6 +534,7 @@ fun ScreenHeader(title: String, onClose: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: Boolean) {
     val p = LocalPalette.current
@@ -545,9 +548,10 @@ private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: 
         // Wallet first: choosing where the money moves comes before
         // amount, description and category.
         Text(s.chooseWallet, fontWeight = FontWeight.SemiBold, color = p.textPrimary, fontSize = 14.sp)
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             for (wallet in snap.wallets) {
                 ChoiceChip(
