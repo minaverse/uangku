@@ -100,19 +100,53 @@ fun parseAmount(text: String): Long? {
 }
 
 /**
- * Safe arithmetic evaluator for the calculator: + - * / parentheses, decimals.
+ * Safe arithmetic evaluator for the calculator: + - * / parentheses.
  * Returns null on any invalid expression or division by zero.
  */
 fun evalExpression(input: String): Double? {
     val s = input.replace("×", "*").replace("÷", "/").replace(",", ".")
         .replace(".", "").replace(" ", "")
-    // Note: thousand separators (.) are stripped above; decimals use comma in id-ID.
     if (s.isEmpty()) return null
-    var pos = 0
+    val parser = ExprParser(s)
+    val result = parser.parseExpr() ?: return null
+    if (!parser.atEnd()) return null
+    if (result.isNaN() || result.isInfinite()) return null
+    return result
+}
 
-    fun peek(): Char? = if (pos < s.length) s[pos] else null
+private class ExprParser(private val s: String) {
+    private var pos = 0
+    fun atEnd(): Boolean = pos >= s.length
+    private fun peek(): Char? = if (pos < s.length) s[pos] else null
 
-    fun parseFactor(): Double? {
+    fun parseExpr(): Double? {
+        var value = parseTerm() ?: return null
+        while (true) {
+            when (peek()) {
+                '+' -> { pos++; val rhs = parseTerm() ?: return null; value += rhs }
+                '-' -> { pos++; val rhs = parseTerm() ?: return null; value -= rhs }
+                else -> return value
+            }
+        }
+    }
+
+    private fun parseTerm(): Double? {
+        var value = parseFactor() ?: return null
+        while (true) {
+            when (peek()) {
+                '*' -> { pos++; val rhs = parseFactor() ?: return null; value *= rhs }
+                '/' -> {
+                    pos++
+                    val rhs = parseFactor() ?: return null
+                    if (rhs == 0.0) return null
+                    value /= rhs
+                }
+                else -> return value
+            }
+        }
+    }
+
+    private fun parseFactor(): Double? {
         return when (val ch = peek()) {
             null -> null
             '(' -> {
@@ -132,38 +166,6 @@ fun evalExpression(input: String): Double? {
             }
         }
     }
-
-    fun parseTerm(): Double? {
-        var value = parseFactor() ?: return null
-        while (true) {
-            when (peek()) {
-                '*' -> { pos++; val rhs = parseFactor() ?: return null; value *= rhs }
-                '/' -> {
-                    pos++
-                    val rhs = parseFactor() ?: return null
-                    if (rhs == 0.0) return null
-                    value /= rhs
-                }
-                else -> return value
-            }
-        }
-    }
-
-    fun parseExpr(): Double? {
-        var value = parseTerm() ?: return null
-        while (true) {
-            when (peek()) {
-                '+' -> { pos++; val rhs = parseTerm() ?: return null; value += rhs }
-                '-' -> { pos++; val rhs = parseTerm() ?: return null; value -= rhs }
-                else -> return value
-            }
-        }
-    }
-
-    val result = parseExpr() ?: return null
-    if (pos != s.length) return null
-    if (result.isNaN() || result.isInfinite()) return null
-    return result
 }
 
 // ---------------- shared UI pieces ----------------
