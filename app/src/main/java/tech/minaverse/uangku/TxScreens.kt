@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -49,6 +49,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.Instant
@@ -106,23 +108,29 @@ fun TransactionsScreen(controller: Controller, onEditTx: (Long) -> Unit) {
     val grouped = filtered.groupBy { it.date }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { Spacer(Modifier.height(8.dp)) }
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text(s.transactions, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        s.transactions, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                        color = p.textPrimary, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Text(
                         s.transactionsShown(filtered.size),
-                        color = p.textSecondary, fontSize = 13.sp
+                        color = p.textSecondary, fontSize = 13.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
+                Spacer(Modifier.width(12.dp))
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -220,9 +228,15 @@ fun TransactionsScreen(controller: Controller, onEditTx: (Long) -> Unit) {
                 item(key = "day-$date") {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(dayLabel(date, s), fontWeight = FontWeight.Bold, color = p.textPrimary, fontSize = 15.sp)
+                        Text(
+                            dayLabel(date, s), fontWeight = FontWeight.Bold,
+                            color = p.textPrimary, fontSize = 15.sp, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(10.dp))
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
@@ -232,7 +246,8 @@ fun TransactionsScreen(controller: Controller, onEditTx: (Long) -> Unit) {
                             Text(
                                 (if (dayNet >= 0) "+" else "-") + formatRupiah(kotlin.math.abs(dayNet)),
                                 color = if (dayNet >= 0) p.success else p.danger,
-                                fontWeight = FontWeight.Bold, fontSize = 12.sp
+                                fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                                maxLines = 1
                             )
                         }
                     }
@@ -249,7 +264,6 @@ fun TransactionsScreen(controller: Controller, onEditTx: (Long) -> Unit) {
                 }
             }
         }
-        item { Spacer(Modifier.height(8.dp)) }
     }
 }
 
@@ -291,13 +305,20 @@ fun AddTransactionScreen(
     controller: Controller,
     initialType: TxType,
     onClose: () -> Unit,
-    onTransfer: () -> Unit
+    onTransfer: () -> Unit,
+    prefillAmount: Long = 0L,
+    prefillDescription: String = ""
 ) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val snap = controller.snap
     val entries = remember {
-        mutableStateListOf(EntryState(initialType, snap.wallets.firstOrNull()?.id ?: -1L))
+        mutableStateListOf(
+            EntryState(initialType, snap.wallets.firstOrNull()?.id ?: -1L).apply {
+                if (prefillAmount > 0) digits = prefillAmount.toString()
+                if (prefillDescription.isNotBlank()) description = prefillDescription
+            }
+        )
     }
     var error by remember { mutableStateOf<String?>(null) }
     val total = entries.sumOf { parseAmount(it.digits) ?: 0L }
@@ -323,7 +344,9 @@ fun AddTransactionScreen(
                     ) {
                         Text(
                             s.transactionNumber(index + 1), fontWeight = FontWeight.Bold,
-                            color = p.textPrimary
+                            color = p.textPrimary, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
                         if (entries.size > 1) {
                             TextButton(onClick = { entries.removeAt(index) }) {
@@ -482,8 +505,8 @@ fun ScreenHeader(title: String, onClose: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 20.dp)
+            .padding(top = 12.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -501,7 +524,11 @@ fun ScreenHeader(title: String, onClose: () -> Unit) {
             )
         }
         Spacer(Modifier.width(14.dp))
-        Text(title, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+        Text(
+            title, fontSize = 21.sp, fontWeight = FontWeight.Bold,
+            color = p.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
@@ -515,6 +542,22 @@ private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: 
     var showNewCategory by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Wallet first: choosing where the money moves comes before
+        // amount, description and category.
+        Text(s.chooseWallet, fontWeight = FontWeight.SemiBold, color = p.textPrimary, fontSize = 14.sp)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            for (wallet in snap.wallets) {
+                ChoiceChip(
+                    wallet.name, entry.walletId == wallet.id,
+                    icon = emojiVectorIcon(wallet.icon) ?: AppIcons.Wallet
+                ) {
+                    entry.walletId = wallet.id
+                }
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -544,7 +587,7 @@ private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: 
                 formatRupiah(parseAmount(entry.digits) ?: 0L),
                 fontSize = 34.sp, fontWeight = FontWeight.ExtraBold,
                 color = if (entry.type == TxType.EXPENSE) p.danger else p.success,
-                maxLines = 1
+                maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -607,7 +650,7 @@ private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: 
                                     )
                                 )
                                 .clickable { entry.categoryId = category.id }
-                                .padding(vertical = 12.dp, horizontal = 4.dp),
+                                .padding(vertical = 10.dp, horizontal = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             val categoryVector = categoryVectorIcon(category.name)
@@ -624,9 +667,13 @@ private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: 
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 s.categoryName(category.name), fontSize = 11.sp,
+                                lineHeight = 13.sp,
                                 color = p.textPrimary,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                maxLines = 2
+                                maxLines = 2, softWrap = true,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
@@ -635,20 +682,6 @@ private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: 
             }
         }
         TextButton(onClick = { showNewCategory = true }) { Text(s.newCategoryPlus) }
-        Text(s.wallet, fontWeight = FontWeight.SemiBold, color = p.textPrimary, fontSize = 14.sp)
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            for (wallet in snap.wallets) {
-                ChoiceChip(
-                    wallet.name, entry.walletId == wallet.id,
-                    icon = emojiVectorIcon(wallet.icon) ?: AppIcons.Wallet
-                ) {
-                    entry.walletId = wallet.id
-                }
-            }
-        }
         DateField(entry.date) { entry.date = it }
         if (showRecurring) {
             Row(
@@ -661,7 +694,7 @@ private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: 
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Checkbox(checked = entry.recurring, onCheckedChange = { entry.recurring = it })
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = AppIcons.Repeat, contentDescription = null,
@@ -671,12 +704,14 @@ private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: 
                         Text(
                             s.recurringMonthly,
                             color = p.textPrimary, fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                     }
                     Text(
                         s.recurringMonthlyHint,
-                        color = p.textSecondary, fontSize = 11.sp
+                        color = p.textSecondary, fontSize = 11.sp,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -748,8 +783,12 @@ fun DateField(date: LocalDate, onDateChange: (LocalDate) -> Unit) {
                 tint = p.primary, modifier = Modifier.size(20.dp)
             )
             Spacer(Modifier.width(10.dp))
-            Text(formatDate(date, s.locale), color = p.textPrimary, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.weight(1f))
+            Text(
+                formatDate(date, s.locale), color = p.textPrimary,
+                fontWeight = FontWeight.SemiBold, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
             Icon(
                 imageVector = AppIcons.ChevronRight, contentDescription = null,
                 tint = p.textMuted, modifier = Modifier.size(20.dp)

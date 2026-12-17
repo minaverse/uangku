@@ -292,6 +292,55 @@ class AppStrings {
     lateinit var wrongPin: String
 
     /** Display name for a category; default categories translate, custom stay as-is. */
+    lateinit var editName: String
+    lateinit var chooseWallet: String
+    lateinit var goalsTitle: String
+    lateinit var goalsSubtitle: String
+    lateinit var addGoal: String
+    lateinit var editGoal: String
+    lateinit var goalName: String
+    lateinit var targetAmount: String
+    lateinit var deadlineOptional: String
+    lateinit var savedOf: (String, String) -> String
+    lateinit var remainingToGoal: (String) -> String
+    lateinit var goalReached: String
+    lateinit var deposit: String
+    lateinit var withdraw: String
+    lateinit var depositAmount: String
+    lateinit var noGoals: String
+    lateinit var noGoalsHint: String
+    lateinit var createFirstGoal: String
+    lateinit var etaReached: String
+    lateinit var etaMonths: (Int) -> String
+    lateinit var deleteGoal: String
+    lateinit var deleteGoalConfirm: String
+    lateinit var goalHistory: String
+    lateinit var goalNameEmpty: String
+    lateinit var withdrawExceedsSaved: String
+    lateinit var challengesTitle: String
+    lateinit var addChallenge: String
+    lateinit var challengeName: String
+    lateinit var challengeLimit: String
+    lateinit var weekly: String
+    lateinit var monthly: String
+    lateinit var repeatChallenge: String
+    lateinit var daysLeft: (Int) -> String
+    lateinit var challengeOver: String
+    lateinit var noChallenges: String
+    lateinit var noChallengesHint: String
+    lateinit var selectCategories: String
+    lateinit var stopChallenge: String
+    lateinit var scanReceipt: String
+    lateinit var scanCamera: String
+    lateinit var scanGallery: String
+    lateinit var scanning: String
+    lateinit var scanFailed: String
+    lateinit var scanHint: String
+    lateinit var useThisAmount: String
+    lateinit var reminderTitle: String
+    lateinit var reminderSubtitle: String
+    lateinit var reminderTime: String
+    lateinit var reminderPermissionNeeded: String
     fun categoryName(name: String): String {
         if (language == AppLanguage.ID) return name
         return when (name) {
@@ -483,7 +532,7 @@ val IdStrings = AppStrings().apply {
     export = "Ekspor"
     import = "Impor"
     aboutUangKu = "Tentang UangKu"
-    aboutDescription = "v0.3.2 — pencatat keuangan pribadi yang full offline, tanpa login. " +
+    aboutDescription = "v0.4.0 — pencatat keuangan pribadi yang full offline, tanpa login. " +
         "Semua data tersimpan di perangkat ini saja."
     deleteAllData = "Hapus Semua Data"
     backupSaved = "Backup tersimpan."
@@ -601,6 +650,55 @@ val IdStrings = AppStrings().apply {
     uangkuLocked = "UangKu terkunci"
     enterPin = "Masukkan PIN 4 digit untuk membuka UangKu."
     wrongPin = "PIN salah, coba lagi ya."
+    editName = "Edit Nama"
+    chooseWallet = "Pilih Dompet"
+    goalsTitle = "Target Tabungan"
+    goalsSubtitle = "Sisihkan uang buat impianmu"
+    addGoal = "+ Target Baru"
+    editGoal = "Edit Target"
+    goalName = "Nama target"
+    targetAmount = "Nominal target"
+    deadlineOptional = "Tenggat (opsional)"
+    savedOf = { a, b -> "$a dari $b" }
+    remainingToGoal = { "Kurang $it lagi" }
+    goalReached = "Target tercapai!"
+    deposit = "Setor"
+    withdraw = "Tarik"
+    depositAmount = "Nominal"
+    noGoals = "Belum ada target tabungan"
+    noGoalsHint = "Bikin target pertamamu, misalnya dana darurat atau liburan."
+    createFirstGoal = "Buat Target"
+    etaReached = "Sudah tercapai"
+    etaMonths = { "Perkiraan tercapai ±$it bulan lagi" }
+    deleteGoal = "Hapus Target"
+    deleteGoalConfirm = "Target ini dihapus dan semua setorannya dikembalikan ke dompet asal. Lanjut?"
+    goalHistory = "Riwayat Setoran"
+    goalNameEmpty = "Nama targetnya diisi dulu ya."
+    withdrawExceedsSaved = "Nominal tarik melebihi yang sudah terkumpul."
+    challengesTitle = "Tantangan Hemat"
+    addChallenge = "+ Tantangan Baru"
+    challengeName = "Nama tantangan (opsional)"
+    challengeLimit = "Batas pengeluaran"
+    weekly = "Mingguan"
+    monthly = "Bulanan"
+    repeatChallenge = "Ulangi otomatis"
+    daysLeft = { "$it hari lagi" }
+    challengeOver = "Melewati batas sebesar"
+    noChallenges = "Belum ada tantangan"
+    noChallengesHint = "Tantang dirimu membatasi pengeluaran kategori tertentu."
+    selectCategories = "Pilih kategori"
+    stopChallenge = "Hentikan Tantangan"
+    scanReceipt = "Scan Struk"
+    scanCamera = "Ambil Foto"
+    scanGallery = "Pilih dari Galeri"
+    scanning = "Membaca struk..."
+    scanFailed = "Struknya belum terbaca. Coba foto lebih jelas, atau catat manual ya."
+    scanHint = "Foto struk belanjamu, nominal totalnya kami bacakan. Kamu tetap bisa mengubahnya sebelum simpan."
+    useThisAmount = "Pakai Nominal Ini"
+    reminderTitle = "Pengingat Harian"
+    reminderSubtitle = "Ingatkan catat transaksi tiap hari"
+    reminderTime = "Jam pengingat"
+    reminderPermissionNeeded = "Izin notifikasi dibutuhkan buat pengingat."
 }
 
 val EnStrings = AppStrings().apply {
@@ -774,7 +872,7 @@ val EnStrings = AppStrings().apply {
     export = "Export"
     import = "Import"
     aboutUangKu = "About UangKu"
-    aboutDescription = "v0.3.2 — a personal finance tracker that is fully offline, no login. " +
+    aboutDescription = "v0.4.0 — a personal finance tracker that is fully offline, no login. " +
         "All data stays on this device only."
     deleteAllData = "Delete All Data"
     backupSaved = "Backup saved."
@@ -892,6 +990,55 @@ val EnStrings = AppStrings().apply {
     uangkuLocked = "UangKu is locked"
     enterPin = "Enter your 4-digit PIN to open UangKu."
     wrongPin = "Wrong PIN, please try again."
+    editName = "Edit Name"
+    chooseWallet = "Choose Wallet"
+    goalsTitle = "Savings Goals"
+    goalsSubtitle = "Set money aside for your dreams"
+    addGoal = "+ New Goal"
+    editGoal = "Edit Goal"
+    goalName = "Goal name"
+    targetAmount = "Target amount"
+    deadlineOptional = "Deadline (optional)"
+    savedOf = { a, b -> "$a of $b" }
+    remainingToGoal = { "$it to go" }
+    goalReached = "Goal reached!"
+    deposit = "Deposit"
+    withdraw = "Withdraw"
+    depositAmount = "Amount"
+    noGoals = "No savings goals yet"
+    noGoalsHint = "Create your first goal, like an emergency fund or a trip."
+    createFirstGoal = "Create Goal"
+    etaReached = "Already reached"
+    etaMonths = { "Estimated ±$it months to go" }
+    deleteGoal = "Delete Goal"
+    deleteGoalConfirm = "This goal will be deleted and all deposits returned to their wallets. Continue?"
+    goalHistory = "Deposit History"
+    goalNameEmpty = "Please fill in the goal name first."
+    withdrawExceedsSaved = "Withdrawal exceeds the amount saved."
+    challengesTitle = "Spending Challenges"
+    addChallenge = "+ New Challenge"
+    challengeName = "Challenge name (optional)"
+    challengeLimit = "Spending limit"
+    weekly = "Weekly"
+    monthly = "Monthly"
+    repeatChallenge = "Repeat automatically"
+    daysLeft = { "$it days left" }
+    challengeOver = "Over the limit by"
+    noChallenges = "No challenges yet"
+    noChallengesHint = "Challenge yourself to limit spending in certain categories."
+    selectCategories = "Select categories"
+    stopChallenge = "Stop Challenge"
+    scanReceipt = "Scan Receipt"
+    scanCamera = "Take Photo"
+    scanGallery = "Choose from Gallery"
+    scanning = "Reading receipt..."
+    scanFailed = "Couldn't read that receipt. Try a clearer photo, or record it manually."
+    scanHint = "Snap your receipt and we'll read the total. You can still edit it before saving."
+    useThisAmount = "Use This Amount"
+    reminderTitle = "Daily Reminder"
+    reminderSubtitle = "Remind me to record transactions daily"
+    reminderTime = "Reminder time"
+    reminderPermissionNeeded = "Notification permission is needed for reminders."
 }
 
 val LocalStrings = compositionLocalOf { IdStrings }

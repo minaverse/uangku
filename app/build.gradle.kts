@@ -15,8 +15,8 @@ android {
         applicationId = "tech.minaverse.uangku"
         minSdk = 34
         targetSdk = 37
-        versionCode = 6
-        versionName = "0.3.2"
+        versionCode = 7
+        versionName = "0.4.0"
     }
     buildTypes {
         release {
@@ -38,4 +38,6 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
+    // Bundled (offline) ML Kit text recognition for receipt scanning.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 }

@@ -4,6 +4,16 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +21,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -68,24 +81,28 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class Controller(val store: Store) {
+class Controller(val store: Store, private val appContext: android.content.Context? = null) {
     var snap by mutableStateOf(store.snapshot())
         private set
 
     fun reload() {
         snap = store.snapshot()
+        appContext?.let { UangKuWidgetProvider.updateAll(it) }
     }
 }
 
-enum class Tab { HOME, TRANSACTIONS, BUDGET, PROFILE }
+enum class Tab { HOME, TRANSACTIONS, REPORT, PROFILE }
 
 sealed interface Overlay {
     data object None : Overlay
-    data class AddTx(val initialType: TxType) : Overlay
+    data class AddTx(val initialType: TxType, val prefillAmount: Long = 0L, val prefillDescription: String = "") : Overlay
     data object Transfer : Overlay
     data class EditTx(val txId: Long) : Overlay
-    data object Report : Overlay
+    data object Budget : Overlay
     data object Categories : Overlay
+    data object Goals : Overlay
+    data object Challenges : Overlay
+    data object Scan : Overlay
 }
 
 class MainActivity : ComponentActivity() {
@@ -94,8 +111,9 @@ class MainActivity : ComponentActivity() {
         installCrashCapture()
         val store = Store(applicationContext)
         store.generateRecurring()
+        ReminderScheduler.schedule(applicationContext)
         setContent {
-            val controller = remember { Controller(store) }
+            val controller = remember { Controller(store, applicationContext) }
             val snap = controller.snap
             // Read unconditionally: a composable call inside a when-branch
             // changes the slot table whenever the theme mode switches.
@@ -195,8 +213,12 @@ fun UangKuApp(controller: Controller) {
 
     BackHandler(enabled = overlay != Overlay.None) { overlay = Overlay.None }
 
+    // Single source of top/bottom insets: Scaffold applies systemBars
+    // padding to content, so screens must NOT add statusBarsPadding()
+    // again (that double inset caused the huge empty space at the top).
     Scaffold(
         containerColor = p.bg,
+        contentWindowInsets = WindowInsets.systemBars,
         bottomBar = {
             if (overlay == Overlay.None) {
                 BottomBar(
@@ -208,50 +230,104 @@ fun UangKuApp(controller: Controller) {
         }
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            when (val current = overlay) {
-                is Overlay.AddTx -> AddTransactionScreen(
-                    controller = controller,
-                    initialType = current.initialType,
-                    onClose = { overlay = Overlay.None },
-                    onTransfer = { overlay = Overlay.Transfer }
-                )
-                is Overlay.Transfer -> TransferScreen(
-                    controller = controller,
-                    onClose = { overlay = Overlay.None }
-                )
-                is Overlay.Report -> ReportScreen(
-                    controller = controller,
-                    onClose = { overlay = Overlay.None }
-                )
-                is Overlay.Categories -> CategoryManageScreen(
-                    controller = controller,
-                    onClose = { overlay = Overlay.None }
-                )
-                is Overlay.EditTx -> EditTransactionScreen(
-                    controller = controller,
-                    txId = current.txId,
-                    onClose = { overlay = Overlay.None }
-                )
-                Overlay.None -> when (tab) {
-                    Tab.HOME -> HomeScreen(
+            AnimatedContent(
+                targetState = overlay,
+                transitionSpec = {
+                    // Overlays slide in from the right, back out to the right.
+                    val opening = targetState != Overlay.None
+                    (fadeIn(tween(220)) + slideInHorizontally(tween(220)) {
+                        if (opening) it / 10 else -it / 10
+                    }) togetherWith (fadeOut(tween(180)) + slideOutHorizontally(tween(180)) {
+                        if (opening) -it / 10 else it / 10
+                    })
+                },
+                label = "overlayTransition"
+            ) { current ->
+                when (current) {
+                    is Overlay.AddTx -> AddTransactionScreen(
                         controller = controller,
-                        onAddTx = { overlay = Overlay.AddTx(it) },
+                        initialType = current.initialType,
+                        onClose = { overlay = Overlay.None },
                         onTransfer = { overlay = Overlay.Transfer },
-                        onOpenBudget = { tab = Tab.BUDGET },
-                        onSeeAllTransactions = { tab = Tab.TRANSACTIONS },
-                        onEditTx = { overlay = Overlay.EditTx(it) },
-                        onOpenReport = { overlay = Overlay.Report }
+                        prefillAmount = current.prefillAmount,
+                        prefillDescription = current.prefillDescription
                     )
-                    Tab.TRANSACTIONS -> TransactionsScreen(
+                    is Overlay.Goals -> GoalsScreen(
                         controller = controller,
-                        onEditTx = { overlay = Overlay.EditTx(it) }
+                        onClose = { overlay = Overlay.None }
                     )
-                    Tab.BUDGET -> BudgetScreen(controller)
-                    Tab.PROFILE -> ProfileScreen(
+                    is Overlay.Challenges -> ChallengesScreen(
                         controller = controller,
-                        onOpenReport = { overlay = Overlay.Report },
-                        onOpenCategories = { overlay = Overlay.Categories }
+                        onClose = { overlay = Overlay.None }
                     )
+                    is Overlay.Scan -> ScanScreen(
+                        controller = controller,
+                        onClose = { overlay = Overlay.None },
+                        onResult = { amount, merchant ->
+                            overlay = Overlay.AddTx(TxType.EXPENSE, amount, merchant)
+                        }
+                    )
+                    is Overlay.Transfer -> TransferScreen(
+                        controller = controller,
+                        onClose = { overlay = Overlay.None }
+                    )
+                    is Overlay.Budget -> BudgetScreen(
+                        controller = controller,
+                        onClose = { overlay = Overlay.None },
+                        onOpenChallenges = { overlay = Overlay.Challenges }
+                    )
+                    is Overlay.Categories -> CategoryManageScreen(
+                        controller = controller,
+                        onClose = { overlay = Overlay.None }
+                    )
+                    is Overlay.EditTx -> EditTransactionScreen(
+                        controller = controller,
+                        txId = current.txId,
+                        onClose = { overlay = Overlay.None }
+                    )
+                    Overlay.None -> AnimatedContent(
+                        targetState = tab,
+                        transitionSpec = {
+                            val direction =
+                                if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                            (fadeIn(tween(200)) + slideInHorizontally(tween(200)) {
+                                direction * it / 12
+                            }) togetherWith (fadeOut(tween(160)) + slideOutHorizontally(tween(160)) {
+                                -direction * it / 12
+                            })
+                        },
+                        label = "tabTransition"
+                    ) { currentTab ->
+                        when (currentTab) {
+                            Tab.HOME -> HomeScreen(
+                                controller = controller,
+                                onAddTx = { overlay = Overlay.AddTx(it) },
+                                onTransfer = { overlay = Overlay.Transfer },
+                                onOpenBudget = { overlay = Overlay.Budget },
+                                onSeeAllTransactions = { tab = Tab.TRANSACTIONS },
+                                onEditTx = { overlay = Overlay.EditTx(it) },
+                                onOpenReport = { tab = Tab.REPORT },
+                                onOpenGoals = { overlay = Overlay.Goals },
+                                onOpenScan = { overlay = Overlay.Scan }
+                            )
+                            Tab.TRANSACTIONS -> TransactionsScreen(
+                                controller = controller,
+                                onEditTx = { overlay = Overlay.EditTx(it) }
+                            )
+                            // Report is a tab now; onClose is a no-op until
+                            // Report.kt gains a tabMode param to hide its
+                            // back chevron.
+                            Tab.REPORT -> ReportScreen(
+                                controller = controller,
+                                onClose = {},
+                                tabMode = true
+                            )
+                            Tab.PROFILE -> ProfileScreen(
+                                controller = controller,
+                                onOpenCategories = { overlay = Overlay.Categories }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -284,13 +360,15 @@ private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit) {
             ) {
                 NavItem(AppIcons.Home, s.home, tab == Tab.HOME) { onTab(Tab.HOME) }
                 NavItem(AppIcons.List, s.transactions, tab == Tab.TRANSACTIONS) { onTab(Tab.TRANSACTIONS) }
+                val addSource = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
+                        .pressScale(addSource)
                         .size(58.dp)
                         .shadow(12.dp, CircleShape)
                         .clip(CircleShape)
                         .background(PrimaryGradient)
-                        .clickable { onAdd() },
+                        .clickable(interactionSource = addSource, indication = null) { onAdd() },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -298,7 +376,7 @@ private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit) {
                         tint = Color.White, modifier = Modifier.size(30.dp)
                     )
                 }
-                NavItem(AppIcons.Pie, s.budget, tab == Tab.BUDGET) { onTab(Tab.BUDGET) }
+                NavItem(AppIcons.Chart, s.reportTitle, tab == Tab.REPORT) { onTab(Tab.REPORT) }
                 NavItem(AppIcons.User, s.profile, tab == Tab.PROFILE) { onTab(Tab.PROFILE) }
             }
         }
@@ -308,11 +386,13 @@ private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit) {
 @Composable
 private fun NavItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
+    val source = remember { MutableInteractionSource() }
     Column(
         modifier = Modifier
+            .pressScale(source)
             .clip(RoundedCornerShape(20.dp))
             .background(if (selected) p.navActive else Color.Transparent)
-            .clickable { onClick() }
+            .clickable(interactionSource = source, indication = null) { onClick() }
             .padding(horizontal = 12.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -322,10 +402,48 @@ private fun NavItem(icon: ImageVector, label: String, selected: Boolean, onClick
             modifier = Modifier.size(23.dp)
         )
         Text(
-            label, fontSize = 11.sp,
+            label, fontSize = 11.sp, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             color = if (selected) p.primary else p.textSecondary,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
         )
+    }
+}
+
+/**
+ * Subtle press feedback: scales the element to 0.97 while [source] is
+ * pressed. Pair with clickable(interactionSource = source, indication = null).
+ */
+@Composable
+fun Modifier.pressScale(source: MutableInteractionSource): Modifier {
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = tween(120),
+        label = "pressScale"
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/** Staggered fade/slide-in for list sections; [index] sets the delay. */
+@Composable
+fun Modifier.staggerIn(index: Int): Modifier {
+    var shown by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { shown = true }
+    val progress by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = 380,
+            delayMillis = index.coerceIn(0, 8) * 60
+        ),
+        label = "staggerIn"
+    )
+    return this.graphicsLayer {
+        alpha = progress
+        translationY = (1f - progress) * 36f
     }
 }
 

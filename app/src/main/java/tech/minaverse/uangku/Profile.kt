@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -51,14 +52,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     controller: Controller,
-    onOpenReport: () -> Unit,
     onOpenCategories: () -> Unit
 ) {
     val p = LocalPalette.current
@@ -73,6 +75,19 @@ fun ProfileScreen(
     var editRule by remember { mutableStateOf<RecurringRule?>(null) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
+    var showEditName by remember { mutableStateOf(false) }
+    var showReminderTime by remember { mutableStateOf(false) }
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            controller.store.setMeta("reminder_enabled", "1")
+            controller.reload()
+            ReminderScheduler.schedule(context, true, snap.reminderHour, snap.reminderMinute)
+        } else {
+            message = s.reminderPermissionNeeded
+        }
+    }
 
     val backupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -109,10 +124,10 @@ fun ProfileScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        item { Spacer(Modifier.height(6.dp)) }
         item {
             Text(s.profileTitle, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
         }
@@ -137,11 +152,34 @@ fun ProfileScreen(
                         AvatarCircle(snap.userName, size = 64, onGradient = true)
                         Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                snap.userName, color = Color.White, fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold, maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    snap.userName, color = Color.White, fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .shadow(4.dp, CircleShape)
+                                        .clip(CircleShape)
+                                        .background(Color.White)
+                                        .clickable {
+                                            name = snap.userName
+                                            showEditName = true
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = AppIcons.Pencil,
+                                        contentDescription = s.editName,
+                                        tint = Color(0xFF4F46E5),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     imageVector = AppIcons.Lock, contentDescription = null,
@@ -150,7 +188,8 @@ fun ProfileScreen(
                                 Spacer(Modifier.width(5.dp))
                                 Text(
                                     s.dataStoredLocally,
-                                    color = Color.White.copy(alpha = 0.88f), fontSize = 12.sp
+                                    color = Color.White.copy(alpha = 0.88f), fontSize = 12.sp,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -197,34 +236,6 @@ fun ProfileScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onOpenReport() }
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SoftIconCircle(AppIcons.Chart, p.lavender, size = 48, tint = p.primary)
-                    Spacer(Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            s.reportTitle, fontWeight = FontWeight.ExtraBold,
-                            color = p.textPrimary, fontSize = 15.sp
-                        )
-                        Text(
-                            s.reportMenuSubtitle,
-                            color = p.textSecondary, fontSize = 12.sp
-                        )
-                    }
-                    Icon(
-                        imageVector = AppIcons.ChevronRight, contentDescription = null,
-                        tint = p.textSecondary, modifier = Modifier.size(20.dp)
-                    )
-                }
-                HorizontalDivider(
-                    color = p.border.copy(alpha = 0.7f),
-                    modifier = Modifier.padding(vertical = 8.dp)
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
                         .clickable { onOpenCategories() }
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -234,46 +245,23 @@ fun ProfileScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             s.manageCategories, fontWeight = FontWeight.ExtraBold,
-                            color = p.textPrimary, fontSize = 15.sp
+                            color = p.textPrimary, fontSize = 15.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             s.categoriesSummary(
                                 snap.categories.size,
                                 snap.categories.count { it.hidden }
                             ),
-                            color = p.textSecondary, fontSize = 12.sp
+                            color = p.textSecondary, fontSize = 12.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                     }
+                    Spacer(Modifier.width(8.dp))
                     Icon(
                         imageVector = AppIcons.ChevronRight, contentDescription = null,
                         tint = p.textSecondary, modifier = Modifier.size(20.dp)
                     )
-                }
-            }
-        }
-        item {
-            AppCard {
-                SectionTitle(s.userNameSection)
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        AppTextField(name, { name = it }, s.nameLabel)
-                    }
-                    Button(
-                        onClick = {
-                            if (name.isNotBlank()) {
-                                controller.store.setMeta("user_name", name.trim())
-                                controller.reload()
-                                message = s.nameSaved
-                            }
-                        },
-                        modifier = Modifier.height(54.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = p.primary)
-                    ) { Text(s.save, fontWeight = FontWeight.Bold) }
                 }
             }
         }
@@ -321,6 +309,73 @@ fun ProfileScreen(
                         ThemeMode.SYSTEM -> s.themeSystem
                     }
                 ) { showThemeDialog = true }
+                HorizontalDivider(
+                    color = p.border.copy(alpha = 0.7f),
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SoftIconCircle(AppIcons.Bell, p.lavender, size = 48, tint = p.primary)
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            s.reminderTitle, fontWeight = FontWeight.ExtraBold,
+                            color = p.textPrimary, fontSize = 15.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            s.reminderSubtitle,
+                            color = p.textSecondary, fontSize = 12.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Switch(
+                        checked = snap.reminderEnabled,
+                        onCheckedChange = { enabled ->
+                            if (enabled && ReminderScheduler.needsPermission(context)) {
+                                notifPermissionLauncher.launch(
+                                    android.Manifest.permission.POST_NOTIFICATIONS
+                                )
+                            } else {
+                                controller.store.setMeta(
+                                    "reminder_enabled", if (enabled) "1" else "0"
+                                )
+                                controller.reload()
+                                if (enabled) {
+                                    ReminderScheduler.schedule(
+                                        context, true, snap.reminderHour, snap.reminderMinute
+                                    )
+                                } else {
+                                    ReminderScheduler.cancel(context)
+                                }
+                            }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = p.primary
+                        )
+                    )
+                }
+                if (snap.reminderEnabled) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showReminderTime = true }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            s.reminderTime, color = p.textPrimary, fontSize = 14.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            "%02d:%02d".format(snap.reminderHour, snap.reminderMinute),
+                            color = p.primary, fontWeight = FontWeight.Bold, fontSize = 14.sp
+                        )
+                    }
+                }
             }
         }
         item {
@@ -387,11 +442,16 @@ fun ProfileScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SoftIconCircle(AppIcons.Heart, p.lavender, size = 48, tint = p.primary)
                     Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text(s.aboutUangKu, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            s.aboutUangKu, fontWeight = FontWeight.Bold,
+                            color = p.textPrimary, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         Text(
                             s.aboutDescription,
-                            color = p.textSecondary, fontSize = 12.sp
+                            color = p.textSecondary, fontSize = 12.sp,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -420,6 +480,66 @@ fun ProfileScreen(
         item { Spacer(Modifier.height(4.dp)) }
     }
 
+    if (showEditName) {
+        AlertDialog(
+            onDismissRequest = { showEditName = false },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = p.surface,
+            title = {
+                Text(
+                    s.editName, fontWeight = FontWeight.Bold,
+                    color = p.textPrimary
+                )
+            },
+            text = {
+                AppTextField(name, { name = it }, s.nameLabel)
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (name.isNotBlank()) {
+                            controller.store.setMeta("user_name", name.trim())
+                            controller.reload()
+                            message = s.nameSaved
+                            showEditName = false
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = p.primary)
+                ) { Text(s.save, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditName = false }) {
+                    Text(s.cancel, color = p.primary)
+                }
+            }
+        )
+    }
+
+    if (showReminderTime) {
+        val timeState = androidx.compose.material3.rememberTimePickerState(
+            initialHour = snap.reminderHour,
+            initialMinute = snap.reminderMinute,
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { showReminderTime = false },
+            title = { Text(s.reminderTime) },
+            text = { androidx.compose.material3.TimePicker(state = timeState) },
+            confirmButton = {
+                TextButton(onClick = {
+                    controller.store.setMeta("reminder_hour", timeState.hour.toString())
+                    controller.store.setMeta("reminder_minute", timeState.minute.toString())
+                    controller.reload()
+                    ReminderScheduler.schedule(context, true, timeState.hour, timeState.minute)
+                    showReminderTime = false
+                }) { Text(s.save) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReminderTime = false }) { Text(s.cancel) }
+            }
+        )
+    }
     if (showLanguageDialog) {
         AlertDialog(
             onDismissRequest = { showLanguageDialog = false },
@@ -566,10 +686,10 @@ fun CategoryManageScreen(controller: Controller, onClose: () -> Unit) {
     var newCategoryType by remember { mutableStateOf<TxType?>(null) }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        item { Spacer(Modifier.height(6.dp)) }
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -590,14 +710,16 @@ fun CategoryManageScreen(controller: Controller, onClose: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.width(14.dp))
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         s.manageCategories, fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold, color = p.textPrimary
+                        fontWeight = FontWeight.ExtraBold, color = p.textPrimary,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         s.hiddenCategoryNote,
-                        color = p.textSecondary, fontSize = 12.sp
+                        color = p.textSecondary, fontSize = 12.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -650,8 +772,15 @@ private fun ProfileStat(value: String, label: String, modifier: Modifier = Modif
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-            Text(label, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
+            Text(
+                value, color = Color.White, fontWeight = FontWeight.ExtraBold,
+                fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                label, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
@@ -676,13 +805,16 @@ private fun SettingMenuRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 title, fontWeight = FontWeight.ExtraBold,
-                color = p.textPrimary, fontSize = 15.sp
+                color = p.textPrimary, fontSize = 15.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             Text(
                 subtitle,
-                color = p.textSecondary, fontSize = 12.sp
+                color = p.textSecondary, fontSize = 12.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
+        Spacer(Modifier.width(8.dp))
         Icon(
             imageVector = AppIcons.ChevronRight, contentDescription = null,
             tint = p.textSecondary, modifier = Modifier.size(20.dp)
@@ -734,9 +866,16 @@ private fun SettingSwitchRow(
         SoftIconCircle(icon, iconBg, size = 44, tint = iconTint ?: p.primary)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-            Text(subtitle, color = p.textSecondary, fontSize = 12.sp)
+            Text(
+                title, fontWeight = FontWeight.SemiBold, color = p.textPrimary,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                subtitle, color = p.textSecondary, fontSize = 12.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis
+            )
         }
+        Spacer(Modifier.width(8.dp))
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
@@ -781,7 +920,8 @@ private fun RecurringRuleRow(snap: Snapshot, rule: RecurringRule, onClick: () ->
                 Spacer(Modifier.width(4.dp))
                 Text(
                     s.recurringRowSubtitle(rule.dayOfMonth, wallet?.name ?: "-"),
-                    color = p.textSecondary, fontSize = 12.sp, maxLines = 1
+                    color = p.textSecondary, fontSize = 12.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -790,7 +930,7 @@ private fun RecurringRuleRow(snap: Snapshot, rule: RecurringRule, onClick: () ->
                 (if (rule.type == TxType.INCOME) "+" else "-") + formatRupiah(rule.amount),
                 fontWeight = FontWeight.Bold,
                 color = if (rule.type == TxType.INCOME) p.success else p.textPrimary,
-                fontSize = 14.sp
+                fontSize = 14.sp, maxLines = 1
             )
             Text(s.perMonth, color = p.textSecondary, fontSize = 11.sp)
         }
@@ -999,8 +1139,10 @@ private fun CategoryManageRow(controller: Controller, category: Category) {
         Text(
             s.categoryName(category.name), modifier = Modifier.weight(1f),
             color = if (category.hidden) p.textSecondary else p.textPrimary,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold, maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
+        Spacer(Modifier.width(8.dp))
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))

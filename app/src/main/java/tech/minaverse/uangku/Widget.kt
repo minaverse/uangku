@@ -1,0 +1,109 @@
+package tech.minaverse.uangku
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.widget.RemoteViews
+import java.time.LocalDate
+import java.time.YearMonth
+import java.util.Locale
+
+/**
+ * Home-screen widget: total balance, this month's expense, and today's date.
+ * Reads the local database via [Store.snapshot]; tapping opens the app.
+ * Fully offline.
+ */
+class UangKuWidgetProvider : AppWidgetProvider() {
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        val views = buildRemoteViews(context)
+        for (appWidgetId in appWidgetIds) {
+            appWidgetManager.updateAppWidget(appWidgetId, views)
+        }
+    }
+
+    companion object {
+
+        /** Ask the system to refresh every placed UangKu widget. */
+        fun updateAll(context: Context) {
+            val appWidgetManager = AppWidgetManager.getInstance(context)
+            val componentName = ComponentName(context, UangKuWidgetProvider::class.java)
+            val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
+            if (appWidgetIds.isEmpty()) return
+            val intent = Intent(context, UangKuWidgetProvider::class.java).apply {
+                action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, appWidgetIds)
+            }
+            context.sendBroadcast(intent)
+        }
+
+        internal fun buildRemoteViews(context: Context): RemoteViews {
+            val views = RemoteViews(context.packageName, R.layout.widget_uangku)
+
+            var balanceText = "Rp ••••••"
+            var expenseText = "Rp ••••••"
+            var balanceLabel = "Total Saldo"
+            var expenseLabel = "Pengeluaran Bulan Ini"
+            var dateText = formatWeekdayDate(LocalDate.now(), idLocale)
+
+            val store = Store(context.applicationContext)
+            try {
+                val snap = store.snapshot()
+                val english = snap.language == AppLanguage.EN
+                val locale = if (english) Locale.ENGLISH else idLocale
+                balanceLabel = if (english) "Total Balance" else "Total Saldo"
+                expenseLabel = if (english) {
+                    "Expenses This Month"
+                } else {
+                    "Pengeluaran Bulan Ini"
+                }
+                dateText = formatWeekdayDate(LocalDate.now(), locale)
+
+                // Same calculation as Home: current month, EXPENSE only.
+                val currentYm = YearMonth.now()
+                val monthExpense = snap.transactions
+                    .filter { YearMonth.from(it.date) == currentYm && it.type == TxType.EXPENSE }
+                    .sumOf { it.amount }
+
+                if (snap.hideBalanceDefault) {
+                    balanceText = "Rp ••••••"
+                    expenseText = "Rp ••••••"
+                } else {
+                    balanceText = formatRupiah(snap.totalBalance)
+                    expenseText = formatRupiah(monthExpense)
+                }
+            } catch (e: Exception) {
+                // Keep the masked placeholders above; a widget must never crash the launcher.
+            } finally {
+                store.close()
+            }
+
+            views.setTextViewText(R.id.widget_app_name, "UangKu")
+            views.setTextViewText(R.id.widget_date, dateText)
+            views.setTextViewText(R.id.widget_balance_label, balanceLabel)
+            views.setTextViewText(R.id.widget_balance, balanceText)
+            views.setTextViewText(R.id.widget_expense_label, expenseLabel)
+            views.setTextViewText(R.id.widget_expense, expenseText)
+
+            val openIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            }
+            val pendingIntent = PendingIntent.getActivity(
+                context,
+                0,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
+
+            return views
+        }
+    }
+}

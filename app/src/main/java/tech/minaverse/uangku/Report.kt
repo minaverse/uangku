@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -119,7 +119,7 @@ private fun changeText(
 }
 
 @Composable
-fun ReportScreen(controller: Controller, onClose: () -> Unit) {
+fun ReportScreen(controller: Controller, onClose: () -> Unit, tabMode: Boolean = false) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val snap = controller.snap
@@ -165,17 +165,18 @@ fun ReportScreen(controller: Controller, onClose: () -> Unit) {
     val chartStats = chartMonths.map { statsFor(snap, PeriodRange(it, it)) }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item { Spacer(Modifier.height(6.dp)) }
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                ReportCircleButton(AppIcons.ChevronLeft, s.back) { onClose() }
+                if (tabMode) Spacer(Modifier.size(44.dp))
+                else ReportCircleButton(AppIcons.ChevronLeft, s.back) { onClose() }
                 Text(s.reportTitle, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = p.textPrimary)
                 ReportCircleButton(AppIcons.Download, s.exportCsv) {
                     pendingCsv = buildReportCsv(snap, label, stats, expenseByCategory, s)
