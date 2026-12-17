@@ -278,7 +278,7 @@ val IdStrings = AppStrings(
         "Memulihkan backup akan mengganti semua data saat ini; file yang rusak " +
         "akan ditolak tanpa mengubah data kamu.",
     export = "Ekspor", import = "Impor", aboutUangKu = "Tentang UangKu",
-    aboutDescription = "v0.3.0 — pencatat keuangan pribadi yang full offline, tanpa login. " +
+    aboutDescription = "v0.3.1 — pencatat keuangan pribadi yang full offline, tanpa login. " +
         "Semua data tersimpan di perangkat ini saja.",
     deleteAllData = "Hapus Semua Data", backupSaved = "Backup tersimpan.",
     backupSaveFailed = "Backup gagal disimpan.", emptyFile = "File kosong",
@@ -478,7 +478,7 @@ val EnStrings = AppStrings(
         "Restoring a backup replaces all current data; a damaged file " +
         "is rejected without changing your data.",
     export = "Export", import = "Import", aboutUangKu = "About UangKu",
-    aboutDescription = "v0.3.0 — a personal finance tracker that is fully offline, no login. " +
+    aboutDescription = "v0.3.1 — a personal finance tracker that is fully offline, no login. " +
         "All data stays on this device only.",
     deleteAllData = "Delete All Data", backupSaved = "Backup saved.",
     backupSaveFailed = "Failed to save backup.", emptyFile = "Empty file",

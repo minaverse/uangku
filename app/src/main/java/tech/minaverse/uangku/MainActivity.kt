@@ -56,6 +56,17 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import java.io.File
+import java.io.PrintWriter
+import java.io.StringWriter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class Controller(val store: Store) {
     var snap by mutableStateOf(store.snapshot())
@@ -80,24 +91,32 @@ sealed interface Overlay {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installCrashCapture()
         val store = Store(applicationContext)
         store.generateRecurring()
         setContent {
             val controller = remember { Controller(store) }
             val snap = controller.snap
+            // Read unconditionally: a composable call inside a when-branch
+            // changes the slot table whenever the theme mode switches.
+            val systemDark = isSystemInDarkTheme()
             val dark = when (snap.themeMode) {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
-                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.SYSTEM -> systemDark
             }
             val palette = if (dark) DarkPalette else LightPalette
             val strings = stringsFor(snap.language)
             val view = LocalView.current
             SideEffect {
-                val window = (view.context as ComponentActivity).window
-                WindowCompat.getInsetsController(window, view).apply {
-                    isAppearanceLightStatusBars = !dark
-                    isAppearanceLightNavigationBars = !dark
+                // Never let status-bar styling crash the app: the view
+                // context is not guaranteed to be the activity itself.
+                runCatching {
+                    val activity = view.context as? ComponentActivity ?: return@runCatching
+                    WindowCompat.getInsetsController(activity.window, view).apply {
+                        isAppearanceLightStatusBars = !dark
+                        isAppearanceLightNavigationBars = !dark
+                    }
                 }
             }
             val baseTypography = Typography()
@@ -144,7 +163,10 @@ class MainActivity : ComponentActivity() {
                     LocalLanguage provides snap.language
                 ) {
                     Surface(modifier = Modifier.fillMaxSize(), color = palette.bg) {
-                        UangKuApp(controller)
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            UangKuApp(controller)
+                            CrashReportOverlay()
+                        }
                     }
                 }
             }
@@ -157,6 +179,10 @@ fun UangKuApp(controller: Controller) {
     val p = LocalPalette.current
     val snap = controller.snap
     var unlocked by remember { mutableStateOf(false) }
+    // Hoisted above the early returns so the slot table stays stable when
+    // onboarding/PIN state flips.
+    var tab by remember { mutableStateOf(Tab.HOME) }
+    var overlay by remember { mutableStateOf<Overlay>(Overlay.None) }
 
     if (snap.pinHash != null && !unlocked) {
         PinLockScreen(expectedHash = snap.pinHash, userName = snap.userName) { unlocked = true }
@@ -166,9 +192,6 @@ fun UangKuApp(controller: Controller) {
         OnboardingScreen(controller)
         return
     }
-
-    var tab by remember { mutableStateOf(Tab.HOME) }
-    var overlay by remember { mutableStateOf<Overlay>(Overlay.None) }
 
     BackHandler(enabled = overlay != Overlay.None) { overlay = Overlay.None }
 
@@ -507,4 +530,88 @@ private fun PinLockScreen(expectedHash: String, userName: String, onUnlocked: ()
             Text(error!!, color = p.danger, fontSize = 13.sp, textAlign = TextAlign.Center)
         }
     }
+}
+
+// ---------------- crash capture (diagnostics) ----------------
+
+private const val CRASH_FILE_NAME = "last_crash.txt"
+
+/**
+ * Saves the stack trace of any uncaught exception to filesDir so the next
+ * launch can show it (see [CrashReportOverlay]). The previous handler still
+ * runs, so crash behavior itself is unchanged.
+ */
+private fun ComponentActivity.installCrashCapture() {
+    val previous = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+        runCatching {
+            val trace = StringWriter().also { throwable.printStackTrace(PrintWriter(it)) }
+            val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+            File(filesDir, CRASH_FILE_NAME).writeText(
+                "UangKu crash\n$stamp\nThread: ${thread.name}\n\n$trace"
+            )
+        }
+        previous?.uncaughtException(thread, throwable)
+    }
+}
+
+/** Shows the previous crash's stack trace once, if one was captured. */
+@Composable
+private fun CrashReportOverlay() {
+    val context = LocalContext.current
+    val p = LocalPalette.current
+    var crashText by remember {
+        mutableStateOf(
+            runCatching {
+                File(context.filesDir, CRASH_FILE_NAME)
+                    .takeIf { it.exists() && it.length() > 0L }
+                    ?.readText()
+            }.getOrNull()
+        )
+    }
+    val text = crashText ?: return
+    AlertDialog(
+        onDismissRequest = { /* must use the button so the file is cleared */ },
+        containerColor = p.surface,
+        title = {
+            Text(
+                "Crash terakhir / Last crash",
+                fontWeight = FontWeight.Bold, color = p.textPrimary
+            )
+        },
+        text = {
+            Column {
+                Text(
+                    "Screenshot layar ini lalu kirim ke developer ya. / " +
+                        "Please screenshot this and send it to the developer.",
+                    color = p.textSecondary, fontSize = 13.sp
+                )
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(320.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(p.surfaceVariant)
+                        .verticalScroll(rememberScrollState())
+                        .padding(10.dp)
+                ) {
+                    SelectionContainer {
+                        Text(
+                            text, color = p.textPrimary, fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                runCatching { File(context.filesDir, CRASH_FILE_NAME).delete() }
+                crashText = null
+            }) {
+                Text("Tutup & hapus / Close & clear", color = p.primary)
+            }
+        }
+    )
 }
