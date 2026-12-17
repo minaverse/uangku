@@ -2,7 +2,7 @@
 
 Aplikasi pencatat keuangan pribadi untuk Android 14 ke atas. **Full offline, tanpa login** — semua data tersimpan lokal di perangkat (SQLite), tanpa akun, tanpa server, dan tanpa izin internet.
 
-## Fitur (v0.3.1)
+## Fitur (v0.3.2)
 
 - Onboarding singkat: nama pengguna + dompet pertama dengan saldo awal
 - Home premium: kartu saldo gradasi biru-ungu (bisa disembunyikan) dengan statistik bulan ini, aksi cepat, kartu dompet gradasi yang bisa digeser, donut pengeluaran per kategori, transaksi terakhir

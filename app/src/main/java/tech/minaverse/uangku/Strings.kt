@@ -4,145 +4,293 @@ import androidx.compose.runtime.compositionLocalOf
 import java.util.Locale
 
 /** Every user-visible string. Parameterized entries are lambdas. */
-data class AppStrings(
-    val language: AppLanguage,
-    val locale: Locale,
-    // common
-    val cancel: String, val save: String, val delete: String, val close: String,
-    val back: String, val yesDelete: String, val income: String, val expense: String,
-    val transfer: String, val budget: String, val profile: String, val home: String,
-    val transactions: String, val category: String, val wallet: String,
-    val descriptionOptional: String, val others: String, val today: String,
-    val yesterday: String, val addTransaction: String, val select: String,
-    val show: String, val hide: String, val edit: String, val add: String,
-    // greeting / home
-    val greetingMorning: String, val greetingAfternoon: String,
-    val greetingEvening: String, val greetingNight: String,
-    val totalBalance: String, val showBalance: String, val hideBalanceCd: String,
-    val cashflowHidden: String,
-    val netThisMonth: (String) -> String, val netNegativeThisMonth: (String) -> String,
-    val myWallets: String, val addPlus: String, val noWallets: String,
-    val addFirstWallet: String, val addWalletPlus: String, val balance: String,
-    val spendingOf: (String) -> String, val noSpendingThisMonth: String,
-    val firstNoteHere: String, val recordExpense: String, val totalOut: String,
-    val reportCardTitle: String, val reportCardSubtitle: String,
-    val latestTransactions: String, val seeAll: String, val noTransactions: String,
-    val startRecording: String, val recordTransactionPlus: String,
-    val addWallet: String, val editWallet: String, val walletName: String,
-    val initialBalanceNotIncome: String, val deleteWallet: String,
-    val deleteWalletConfirm: String, val walletHasTransactions: String,
-    val walletNameEmpty: String,
-    // budget
-    val budgetLimitOf: (String) -> String, val monthlyBudget: String,
-    val setPlus: String, val change: String, val noMonthlyBudget: String,
-    val setMonthlyBudgetHint: String, val setBudget: String, val used: String,
-    val usedLabel: String, val budgetLimit: String, val overBudget: String,
-    val remainingBudget: String, val budgetByCategory: String,
-    val noCategoryBudget: String, val categoryBudgetExample: String,
-    val addCategoryBudgetPlus: String,
-    val spentOfLimit: (String, String) -> String,
-    val overBudgetBy: (String) -> String, val almostOutRemaining: (String) -> String,
-    val remainingThisMonth: (String) -> String, val chooseCategory: String,
-    val allCategoriesHaveBudget: String, val budgetForCategory: (String) -> String,
-    val limitPerMonth: String, val clearBudgetHint: String,
-    val overBudgetWarning: (String) -> String,
-    val almostBudgetWarning: (String) -> String,
-    val safeBudgetInfo: (String) -> String,
-    // transactions list
-    val transactionsShown: (Int) -> String, val searchTransactions: String,
-    val all: String, val newest: String, val oldest: String, val allMonths: String,
-    val allCategories: String, val noTransactionsFound: String,
-    val adjustFilterHint: String, val csvHeader: String,
-    // add/edit transaction
-    val transactionNumber: (Int) -> String, val addTransactionPlus: String,
-    val saveAmount: (String) -> String, val completeAllTransactions: String,
-    val editTransaction: String, val transactionNotFound: String,
-    val maybeDeleted: String, val deleteTransaction: String,
-    val deleteTransactionConfirm: String, val saveChanges: String,
-    val completeTransaction: String, val expenseAmount: String,
-    val incomeAmount: String, val amount: String, val calculator: String,
-    val searchCategory: String, val noMatchingCategory: String,
-    val newCategoryPlus: String, val recurringMonthly: String,
-    val recurringMonthlyHint: String, val newIncomeCategory: String,
-    val newExpenseCategory: String, val categoryName: String,
-    val categoryNameEmpty: String, val calculatorExample: String,
-    val invalidCalculation: String, val use: String,
-    // transfer
-    val editTransfer: String, val needTwoWallets: String,
-    val addAnotherWalletHint: String, val fromWallet: String, val toWallet: String,
-    val transferNote: String, val deleteTransferConfirm: String,
-    val saveTransfer: String, val fillAmountFirst: String,
-    val chooseWallets: String, val walletsMustDiffer: String,
-    val transferTo: (String) -> String,
-    // profile
-    val profileTitle: String, val dataStoredLocally: String, val walletsLabel: String,
-    val recurringLabel: String, val reportMenuSubtitle: String,
-    val manageCategories: String,
-    val categoriesSummary: (Int, Int) -> String,
-    val userNameSection: String, val nameLabel: String, val nameSaved: String,
-    val recurringTransactions: String, val recurringSectionHint: String,
-    val noRecurring: String, val noRecurringHint: String,
-    val privacySecurity: String, val hideBalanceSetting: String,
-    val hideBalanceSettingHint: String, val pinLock: String, val pinLockHint: String,
-    val pinActive: String, val changePin: String, val backupData: String,
-    val backupDescription: String, val export: String, val import: String,
-    val aboutUangKu: String, val aboutDescription: String,
-    val deleteAllData: String, val backupSaved: String, val backupSaveFailed: String,
-    val emptyFile: String, val backupRestored: String,
-    val backupRestoreFailed: (String) -> String, val dataUnchanged: String,
-    val pinLockDisabled: String, val pinChanged: String, val pinLockEnabled: String,
-    val deleteAllDataConfirmTitle: String, val deleteAllDataConfirmBody: String,
-    val yesDeleteAll: String, val hiddenCategoryNote: String,
-    val expenseCategoryPlus: String, val incomeCategoryPlus: String,
-    val recurringRowSubtitle: (Int, String) -> String, val perMonth: String,
-    val editRecurring: String, val amountPerMonth: String,
-    val dayOfMonthLabel: String, val recurringEditNote: String,
-    val stopRecurring: String, val stopRecurringConfirm: String,
-    val recurringStopped: String, val yesStop: String,
-    val chooseCategoryFirst: String, val chooseWalletFirst: String,
-    val dayRangeError: String, val recurringUpdated: String,
-    val disablePinLock: String, val createPin: String, val currentPin: String,
-    val newPin: String, val repeatNewPin: String, val currentPinWrong: String,
-    val pinMustBe4: String, val pinMismatch: String,
-    // language & appearance settings
-    val languageSetting: String, val languageSettingHint: String,
-    val appearanceSetting: String, val appearanceSettingHint: String,
-    val themeLight: String, val themeDark: String, val themeSystem: String,
-    // report
-    val reportTitle: String, val exportCsv: String, val previousPeriod: String,
-    val nextPeriod: String, val periodMonth: String, val periodQuarter: String,
-    val periodYear: String, val quarterLabel: (Int, Int) -> String,
-    val lastMonth: String, val lastQuarter: String, val lastYear: String,
-    val newThisPeriod: String, val noDataYet: String,
-    val changeUp: (Int, String) -> String, val changeDown: (Int, String) -> String,
-    val changeSame: (String) -> String, val monthShort: List<String>,
-    val difference: String, val cashflowPositive: String,
-    val cashflowNegative: String, val cashflowBalanced: String,
-    val savingRate: String, val ofIncome: String, val noIncomeYet: String,
-    val cashflow6Months: String, val topSpending: String, val showLess: String,
-    val noSpending: String, val noSpendingHint: String, val insightTitle: String,
-    val insightEmpty: String, val insightOverIncome: (String) -> String,
-    val insightSavingGood: (Int) -> String, val insightSavingLow: (Int) -> String,
-    val insightSavingNegative: (Int) -> String, val insightNoIncome: String,
-    val insightTopCategory: (String, String, Int) -> String,
-    val insightTopUp: (String, Int, Int, String) -> String,
-    val insightTopDown: (String, Int, Int, String) -> String,
-    val insightTopSame: (String, Int, String) -> String,
-    val insightExpenseUp: (Int, String) -> String,
-    val insightExpenseDown: (Int, String) -> String,
-    val csvReportTitle: String, val csvPeriod: String, val csvIncome: String,
-    val csvExpense: String, val csvDifference: String, val csvSavingRate: String,
-    val csvCategoryHeader: String,
-    // onboarding & PIN
-    val welcomeTitle: String, val welcomeSubtitle: String, val fullOffline: String,
-    val noLogin: String, val dataOnThisPhone: String, val getToKnow: String,
-    val getToKnowSubtitle: String, val yourName: String, val firstWalletName: String,
-    val walletIcon: String, val initialBalanceOptional: String,
-    val startNow: String, val fillNameFirst: String,
-    val dataStoredOnlyHere: String, val defaultWalletName: String,
-    val helloName: (String) -> String, val uangkuLocked: String,
-    val enterPin: String, val wrongPin: String
-) {
+/**
+ * Plain class + apply{} initialization on purpose: a 280-parameter
+ * constructor exceeds ART verifier argument-register limits
+ * (VerifyError on launch), so fields are assigned one by one.
+ */
+class AppStrings {
+    lateinit var language: AppLanguage
+    lateinit var locale: Locale
+    lateinit var cancel: String
+    lateinit var save: String
+    lateinit var delete: String
+    lateinit var close: String
+    lateinit var back: String
+    lateinit var yesDelete: String
+    lateinit var income: String
+    lateinit var expense: String
+    lateinit var transfer: String
+    lateinit var budget: String
+    lateinit var profile: String
+    lateinit var home: String
+    lateinit var transactions: String
+    lateinit var category: String
+    lateinit var wallet: String
+    lateinit var descriptionOptional: String
+    lateinit var others: String
+    lateinit var today: String
+    lateinit var yesterday: String
+    lateinit var addTransaction: String
+    lateinit var select: String
+    lateinit var show: String
+    lateinit var hide: String
+    lateinit var edit: String
+    lateinit var add: String
+    lateinit var greetingMorning: String
+    lateinit var greetingAfternoon: String
+    lateinit var greetingEvening: String
+    lateinit var greetingNight: String
+    lateinit var totalBalance: String
+    lateinit var showBalance: String
+    lateinit var hideBalanceCd: String
+    lateinit var cashflowHidden: String
+    lateinit var netThisMonth: (String) -> String
+    lateinit var netNegativeThisMonth: (String) -> String
+    lateinit var myWallets: String
+    lateinit var addPlus: String
+    lateinit var noWallets: String
+    lateinit var addFirstWallet: String
+    lateinit var addWalletPlus: String
+    lateinit var balance: String
+    lateinit var spendingOf: (String) -> String
+    lateinit var noSpendingThisMonth: String
+    lateinit var firstNoteHere: String
+    lateinit var recordExpense: String
+    lateinit var totalOut: String
+    lateinit var reportCardTitle: String
+    lateinit var reportCardSubtitle: String
+    lateinit var latestTransactions: String
+    lateinit var seeAll: String
+    lateinit var noTransactions: String
+    lateinit var startRecording: String
+    lateinit var recordTransactionPlus: String
+    lateinit var addWallet: String
+    lateinit var editWallet: String
+    lateinit var walletName: String
+    lateinit var initialBalanceNotIncome: String
+    lateinit var deleteWallet: String
+    lateinit var deleteWalletConfirm: String
+    lateinit var walletHasTransactions: String
+    lateinit var walletNameEmpty: String
+    lateinit var budgetLimitOf: (String) -> String
+    lateinit var monthlyBudget: String
+    lateinit var setPlus: String
+    lateinit var change: String
+    lateinit var noMonthlyBudget: String
+    lateinit var setMonthlyBudgetHint: String
+    lateinit var setBudget: String
+    lateinit var used: String
+    lateinit var usedLabel: String
+    lateinit var budgetLimit: String
+    lateinit var overBudget: String
+    lateinit var remainingBudget: String
+    lateinit var budgetByCategory: String
+    lateinit var noCategoryBudget: String
+    lateinit var categoryBudgetExample: String
+    lateinit var addCategoryBudgetPlus: String
+    lateinit var spentOfLimit: (String, String) -> String
+    lateinit var overBudgetBy: (String) -> String
+    lateinit var almostOutRemaining: (String) -> String
+    lateinit var remainingThisMonth: (String) -> String
+    lateinit var chooseCategory: String
+    lateinit var allCategoriesHaveBudget: String
+    lateinit var budgetForCategory: (String) -> String
+    lateinit var limitPerMonth: String
+    lateinit var clearBudgetHint: String
+    lateinit var overBudgetWarning: (String) -> String
+    lateinit var almostBudgetWarning: (String) -> String
+    lateinit var safeBudgetInfo: (String) -> String
+    lateinit var transactionsShown: (Int) -> String
+    lateinit var searchTransactions: String
+    lateinit var all: String
+    lateinit var newest: String
+    lateinit var oldest: String
+    lateinit var allMonths: String
+    lateinit var allCategories: String
+    lateinit var noTransactionsFound: String
+    lateinit var adjustFilterHint: String
+    lateinit var csvHeader: String
+    lateinit var transactionNumber: (Int) -> String
+    lateinit var addTransactionPlus: String
+    lateinit var saveAmount: (String) -> String
+    lateinit var completeAllTransactions: String
+    lateinit var editTransaction: String
+    lateinit var transactionNotFound: String
+    lateinit var maybeDeleted: String
+    lateinit var deleteTransaction: String
+    lateinit var deleteTransactionConfirm: String
+    lateinit var saveChanges: String
+    lateinit var completeTransaction: String
+    lateinit var expenseAmount: String
+    lateinit var incomeAmount: String
+    lateinit var amount: String
+    lateinit var calculator: String
+    lateinit var searchCategory: String
+    lateinit var noMatchingCategory: String
+    lateinit var newCategoryPlus: String
+    lateinit var recurringMonthly: String
+    lateinit var recurringMonthlyHint: String
+    lateinit var newIncomeCategory: String
+    lateinit var newExpenseCategory: String
+    lateinit var categoryName: String
+    lateinit var categoryNameEmpty: String
+    lateinit var calculatorExample: String
+    lateinit var invalidCalculation: String
+    lateinit var use: String
+    lateinit var editTransfer: String
+    lateinit var needTwoWallets: String
+    lateinit var addAnotherWalletHint: String
+    lateinit var fromWallet: String
+    lateinit var toWallet: String
+    lateinit var transferNote: String
+    lateinit var deleteTransferConfirm: String
+    lateinit var saveTransfer: String
+    lateinit var fillAmountFirst: String
+    lateinit var chooseWallets: String
+    lateinit var walletsMustDiffer: String
+    lateinit var transferTo: (String) -> String
+    lateinit var profileTitle: String
+    lateinit var dataStoredLocally: String
+    lateinit var walletsLabel: String
+    lateinit var recurringLabel: String
+    lateinit var reportMenuSubtitle: String
+    lateinit var manageCategories: String
+    lateinit var categoriesSummary: (Int, Int) -> String
+    lateinit var userNameSection: String
+    lateinit var nameLabel: String
+    lateinit var nameSaved: String
+    lateinit var recurringTransactions: String
+    lateinit var recurringSectionHint: String
+    lateinit var noRecurring: String
+    lateinit var noRecurringHint: String
+    lateinit var privacySecurity: String
+    lateinit var hideBalanceSetting: String
+    lateinit var hideBalanceSettingHint: String
+    lateinit var pinLock: String
+    lateinit var pinLockHint: String
+    lateinit var pinActive: String
+    lateinit var changePin: String
+    lateinit var backupData: String
+    lateinit var backupDescription: String
+    lateinit var export: String
+    lateinit var import: String
+    lateinit var aboutUangKu: String
+    lateinit var aboutDescription: String
+    lateinit var deleteAllData: String
+    lateinit var backupSaved: String
+    lateinit var backupSaveFailed: String
+    lateinit var emptyFile: String
+    lateinit var backupRestored: String
+    lateinit var backupRestoreFailed: (String) -> String
+    lateinit var dataUnchanged: String
+    lateinit var pinLockDisabled: String
+    lateinit var pinChanged: String
+    lateinit var pinLockEnabled: String
+    lateinit var deleteAllDataConfirmTitle: String
+    lateinit var deleteAllDataConfirmBody: String
+    lateinit var yesDeleteAll: String
+    lateinit var hiddenCategoryNote: String
+    lateinit var expenseCategoryPlus: String
+    lateinit var incomeCategoryPlus: String
+    lateinit var recurringRowSubtitle: (Int, String) -> String
+    lateinit var perMonth: String
+    lateinit var editRecurring: String
+    lateinit var amountPerMonth: String
+    lateinit var dayOfMonthLabel: String
+    lateinit var recurringEditNote: String
+    lateinit var stopRecurring: String
+    lateinit var stopRecurringConfirm: String
+    lateinit var recurringStopped: String
+    lateinit var yesStop: String
+    lateinit var chooseCategoryFirst: String
+    lateinit var chooseWalletFirst: String
+    lateinit var dayRangeError: String
+    lateinit var recurringUpdated: String
+    lateinit var disablePinLock: String
+    lateinit var createPin: String
+    lateinit var currentPin: String
+    lateinit var newPin: String
+    lateinit var repeatNewPin: String
+    lateinit var currentPinWrong: String
+    lateinit var pinMustBe4: String
+    lateinit var pinMismatch: String
+    lateinit var languageSetting: String
+    lateinit var languageSettingHint: String
+    lateinit var appearanceSetting: String
+    lateinit var appearanceSettingHint: String
+    lateinit var themeLight: String
+    lateinit var themeDark: String
+    lateinit var themeSystem: String
+    lateinit var reportTitle: String
+    lateinit var exportCsv: String
+    lateinit var previousPeriod: String
+    lateinit var nextPeriod: String
+    lateinit var periodMonth: String
+    lateinit var periodQuarter: String
+    lateinit var periodYear: String
+    lateinit var quarterLabel: (Int, Int) -> String
+    lateinit var lastMonth: String
+    lateinit var lastQuarter: String
+    lateinit var lastYear: String
+    lateinit var newThisPeriod: String
+    lateinit var noDataYet: String
+    lateinit var changeUp: (Int, String) -> String
+    lateinit var changeDown: (Int, String) -> String
+    lateinit var changeSame: (String) -> String
+    lateinit var monthShort: List<String>
+    lateinit var difference: String
+    lateinit var cashflowPositive: String
+    lateinit var cashflowNegative: String
+    lateinit var cashflowBalanced: String
+    lateinit var savingRate: String
+    lateinit var ofIncome: String
+    lateinit var noIncomeYet: String
+    lateinit var cashflow6Months: String
+    lateinit var topSpending: String
+    lateinit var showLess: String
+    lateinit var noSpending: String
+    lateinit var noSpendingHint: String
+    lateinit var insightTitle: String
+    lateinit var insightEmpty: String
+    lateinit var insightOverIncome: (String) -> String
+    lateinit var insightSavingGood: (Int) -> String
+    lateinit var insightSavingLow: (Int) -> String
+    lateinit var insightSavingNegative: (Int) -> String
+    lateinit var insightNoIncome: String
+    lateinit var insightTopCategory: (String, String, Int) -> String
+    lateinit var insightTopUp: (String, Int, Int, String) -> String
+    lateinit var insightTopDown: (String, Int, Int, String) -> String
+    lateinit var insightTopSame: (String, Int, String) -> String
+    lateinit var insightExpenseUp: (Int, String) -> String
+    lateinit var insightExpenseDown: (Int, String) -> String
+    lateinit var csvReportTitle: String
+    lateinit var csvPeriod: String
+    lateinit var csvIncome: String
+    lateinit var csvExpense: String
+    lateinit var csvDifference: String
+    lateinit var csvSavingRate: String
+    lateinit var csvCategoryHeader: String
+    lateinit var welcomeTitle: String
+    lateinit var welcomeSubtitle: String
+    lateinit var fullOffline: String
+    lateinit var noLogin: String
+    lateinit var dataOnThisPhone: String
+    lateinit var getToKnow: String
+    lateinit var getToKnowSubtitle: String
+    lateinit var yourName: String
+    lateinit var firstWalletName: String
+    lateinit var walletIcon: String
+    lateinit var initialBalanceOptional: String
+    lateinit var startNow: String
+    lateinit var fillNameFirst: String
+    lateinit var dataStoredOnlyHere: String
+    lateinit var defaultWalletName: String
+    lateinit var helloName: (String) -> String
+    lateinit var uangkuLocked: String
+    lateinit var enterPin: String
+    lateinit var wrongPin: String
+
     /** Display name for a category; default categories translate, custom stay as-is. */
     fun categoryName(name: String): String {
         if (language == AppLanguage.ID) return name
@@ -164,405 +312,587 @@ data class AppStrings(
     }
 }
 
-val IdStrings = AppStrings(
-    language = AppLanguage.ID, locale = Locale("id", "ID"),
-    cancel = "Batal", save = "Simpan", delete = "Hapus", close = "Tutup",
-    back = "Kembali", yesDelete = "Ya, hapus", income = "Pemasukan",
-    expense = "Pengeluaran", transfer = "Pindah Saldo", budget = "Budget",
-    profile = "Profil", home = "Home", transactions = "Transaksi",
-    category = "Kategori", wallet = "Dompet",
-    descriptionOptional = "Deskripsi (opsional)", others = "Lainnya",
-    today = "Hari ini", yesterday = "Kemarin",
-    addTransaction = "Tambah Transaksi", select = "Pilih",
-    show = "Tampilkan", hide = "Sembunyikan", edit = "Ubah", add = "Tambah",
-    greetingMorning = "Selamat pagi", greetingAfternoon = "Selamat siang",
-    greetingEvening = "Selamat sore", greetingNight = "Selamat malam",
-    totalBalance = "Total Saldo", showBalance = "Tampilkan saldo",
-    hideBalanceCd = "Sembunyikan saldo",
-    cashflowHidden = "Arus kas bulan ini tersembunyi",
-    netThisMonth = { "$it bulan ini" }, netNegativeThisMonth = { "$it bulan ini" },
-    myWallets = "Dompet Saya", addPlus = "+ Tambah", noWallets = "Belum ada dompet",
-    addFirstWallet = "Tambahkan dompet pertamamu ya.",
-    addWalletPlus = "+ Tambah Dompet", balance = "Saldo",
-    spendingOf = { "Pengeluaran $it" },
-    noSpendingThisMonth = "Belum ada pengeluaran bulan ini",
-    firstNoteHere = "Catatan pertamamu akan muncul di sini.",
-    recordExpense = "Catat Pengeluaran", totalOut = "Total Keluar",
-    reportCardTitle = "Laporan Keuangan",
-    reportCardSubtitle = "Arus kas, saving rate, dan insight bulan ini.",
-    latestTransactions = "Transaksi Terakhir", seeAll = "Lihat Semua",
-    noTransactions = "Belum ada transaksi",
-    startRecording = "Yuk mulai catat keuanganmu.",
-    recordTransactionPlus = "+ Catat Transaksi",
-    addWallet = "Tambah Dompet", editWallet = "Edit Dompet",
-    walletName = "Nama dompet",
-    initialBalanceNotIncome = "Saldo awal (tidak dihitung pemasukan)",
-    deleteWallet = "Hapus dompet",
+val IdStrings = AppStrings().apply {
+    language = AppLanguage.ID
+    locale = Locale("id", "ID")
+    cancel = "Batal"
+    save = "Simpan"
+    delete = "Hapus"
+    close = "Tutup"
+    back = "Kembali"
+    yesDelete = "Ya, hapus"
+    income = "Pemasukan"
+    expense = "Pengeluaran"
+    transfer = "Pindah Saldo"
+    budget = "Budget"
+    profile = "Profil"
+    home = "Home"
+    transactions = "Transaksi"
+    category = "Kategori"
+    wallet = "Dompet"
+    descriptionOptional = "Deskripsi (opsional)"
+    others = "Lainnya"
+    today = "Hari ini"
+    yesterday = "Kemarin"
+    addTransaction = "Tambah Transaksi"
+    select = "Pilih"
+    show = "Tampilkan"
+    hide = "Sembunyikan"
+    edit = "Ubah"
+    add = "Tambah"
+    greetingMorning = "Selamat pagi"
+    greetingAfternoon = "Selamat siang"
+    greetingEvening = "Selamat sore"
+    greetingNight = "Selamat malam"
+    totalBalance = "Total Saldo"
+    showBalance = "Tampilkan saldo"
+    hideBalanceCd = "Sembunyikan saldo"
+    cashflowHidden = "Arus kas bulan ini tersembunyi"
+    netThisMonth = { "$it bulan ini" }
+    netNegativeThisMonth = { "$it bulan ini" }
+    myWallets = "Dompet Saya"
+    addPlus = "+ Tambah"
+    noWallets = "Belum ada dompet"
+    addFirstWallet = "Tambahkan dompet pertamamu ya."
+    addWalletPlus = "+ Tambah Dompet"
+    balance = "Saldo"
+    spendingOf = { "Pengeluaran $it" }
+    noSpendingThisMonth = "Belum ada pengeluaran bulan ini"
+    firstNoteHere = "Catatan pertamamu akan muncul di sini."
+    recordExpense = "Catat Pengeluaran"
+    totalOut = "Total Keluar"
+    reportCardTitle = "Laporan Keuangan"
+    reportCardSubtitle = "Arus kas, saving rate, dan insight bulan ini."
+    latestTransactions = "Transaksi Terakhir"
+    seeAll = "Lihat Semua"
+    noTransactions = "Belum ada transaksi"
+    startRecording = "Yuk mulai catat keuanganmu."
+    recordTransactionPlus = "+ Catat Transaksi"
+    addWallet = "Tambah Dompet"
+    editWallet = "Edit Dompet"
+    walletName = "Nama dompet"
+    initialBalanceNotIncome = "Saldo awal (tidak dihitung pemasukan)"
+    deleteWallet = "Hapus dompet"
     deleteWalletConfirm = "Hapus dompet ini? Dompet yang sudah punya transaksi tidak bisa dihapus, " +
-        "dan transaksi berulang dari dompet ini ikut terhapus.",
-    walletHasTransactions = "Dompet ini sudah punya transaksi, jadi tidak bisa dihapus.",
-    walletNameEmpty = "Nama dompet tidak boleh kosong.",
-    budgetLimitOf = { "Batas pengeluaran $it" }, monthlyBudget = "Budget Bulanan",
-    setPlus = "+ Atur", change = "Ubah", noMonthlyBudget = "Belum ada budget bulanan",
-    setMonthlyBudgetHint = "Atur batas pengeluaran bulan ini biar lebih terkendali.",
-    setBudget = "Atur Budget", used = "terpakai", usedLabel = "Terpakai",
-    budgetLimit = "Batas budget", overBudget = "Melebihi budget",
-    remainingBudget = "Sisa budget", budgetByCategory = "Budget per Kategori",
-    noCategoryBudget = "Belum ada budget kategori",
-    categoryBudgetExample = "Misalnya batasi Makan & Minum per bulan.",
-    addCategoryBudgetPlus = "+ Tambah Budget Kategori",
-    spentOfLimit = { spent, limit -> "$spent dari $limit" },
-    overBudgetBy = { "Melebihi budget $it" },
-    almostOutRemaining = { "Hampir habis, sisa $it" },
-    remainingThisMonth = { "Sisa $it lagi bulan ini" },
-    chooseCategory = "Pilih Kategori",
-    allCategoriesHaveBudget = "Semua kategori pengeluaran sudah punya budget.",
-    budgetForCategory = { "Budget $it" }, limitPerMonth = "Batas per bulan",
-    clearBudgetHint = "Kosongkan atau isi 0 lalu simpan untuk menghapus budget ini.",
-    overBudgetWarning = { "Sudah melewati budget sebesar $it." },
-    almostBudgetWarning = { "Hampir mencapai budget, sisa $it." },
-    safeBudgetInfo = { "Masih aman, sisa $it untuk bulan ini." },
-    transactionsShown = { "$it transaksi ditampilkan" },
-    searchTransactions = "Cari deskripsi, kategori, atau dompet",
-    all = "Semua", newest = "Terbaru", oldest = "Terlama",
-    allMonths = "Semua Bulan", allCategories = "Semua Kategori",
-    noTransactionsFound = "Tidak ada transaksi",
-    adjustFilterHint = "Coba ubah filter, atau catat transaksi baru lewat tombol +.",
-    csvHeader = "Tanggal,Jenis,Kategori,Dompet,Ke Dompet,Deskripsi,Jumlah\n",
-    transactionNumber = { "Transaksi #${it}" },
-    addTransactionPlus = "+ Transaksi", saveAmount = { "Simpan $it" },
-    completeAllTransactions = "Lengkapi jumlah, kategori, dan dompet di semua transaksi ya.",
-    editTransaction = "Edit Transaksi",
-    transactionNotFound = "Transaksi tidak ditemukan", maybeDeleted = "Mungkin sudah dihapus.",
-    deleteTransaction = "Hapus Transaksi",
-    deleteTransactionConfirm = "Hapus transaksi ini?",
-    saveChanges = "Simpan Perubahan",
-    completeTransaction = "Lengkapi jumlah, kategori, dan dompet ya.",
-    expenseAmount = "Jumlah Pengeluaran", incomeAmount = "Jumlah Pemasukan",
-    amount = "Jumlah", calculator = "Kalkulator",
-    searchCategory = "Cari kategori", noMatchingCategory = "Tidak ada kategori yang cocok.",
-    newCategoryPlus = "+ Kategori Baru",
-    recurringMonthly = "Transaksi berulang setiap bulan",
-    recurringMonthlyHint = "Otomatis tercatat lagi bulan depan. Bisa diubah di Profil.",
-    newIncomeCategory = "Kategori Pemasukan Baru",
-    newExpenseCategory = "Kategori Pengeluaran Baru",
-    categoryName = "Nama kategori",
-    categoryNameEmpty = "Nama kategori tidak boleh kosong.",
-    calculatorExample = "Contoh: 25000+15000×2",
-    invalidCalculation = "Hitungan tidak valid.", use = "Pakai",
-    editTransfer = "Edit Pindah Saldo", needTwoWallets = "Butuh minimal 2 dompet",
-    addAnotherWalletHint = "Tambahkan dompet lain dulu di halaman Home ya.",
-    fromWallet = "Dari dompet", toWallet = "Ke dompet",
-    transferNote = "Pindah saldo tidak mengubah total saldo dan tidak dihitung pemasukan/pengeluaran.",
-    deleteTransferConfirm = "Hapus pindah saldo ini?",
-    saveTransfer = "Simpan Pindah Saldo", fillAmountFirst = "Isi jumlahnya dulu ya.",
-    chooseWallets = "Pilih dompet asal dan tujuan.",
-    walletsMustDiffer = "Dompet asal dan tujuan tidak boleh sama.",
-    transferTo = { "ke $it" },
-    profileTitle = "Profil", dataStoredLocally = "Data tersimpan lokal di HP ini",
-    walletsLabel = "Dompet", recurringLabel = "Berulang",
-    reportMenuSubtitle = "Arus kas, saving rate, dan pengeluaran terbesar.",
-    manageCategories = "Kelola Kategori",
-    categoriesSummary = { total, hidden -> "$total kategori · $hidden tersembunyi" },
-    userNameSection = "Nama Pengguna", nameLabel = "Nama", nameSaved = "Nama tersimpan.",
-    recurringTransactions = "Transaksi Berulang",
-    recurringSectionHint = "Transaksi yang otomatis tercatat setiap bulan. Ketuk untuk mengubah atau menghentikannya.",
-    noRecurring = "Belum ada transaksi berulang",
-    noRecurringHint = "Centang \"berulang setiap bulan\" saat mencatat gaji atau langganan.",
-    privacySecurity = "Privasi & Keamanan", hideBalanceSetting = "Sembunyikan saldo",
-    hideBalanceSettingHint = "Saldo disembunyikan setiap aplikasi dibuka.",
-    pinLock = "Kunci PIN", pinLockHint = "Minta PIN 4 digit saat aplikasi dibuka.",
-    pinActive = "PIN aktif.", changePin = "Ubah PIN", backupData = "Backup Data",
+        "dan transaksi berulang dari dompet ini ikut terhapus."
+    walletHasTransactions = "Dompet ini sudah punya transaksi, jadi tidak bisa dihapus."
+    walletNameEmpty = "Nama dompet tidak boleh kosong."
+    budgetLimitOf = { "Batas pengeluaran $it" }
+    monthlyBudget = "Budget Bulanan"
+    setPlus = "+ Atur"
+    change = "Ubah"
+    noMonthlyBudget = "Belum ada budget bulanan"
+    setMonthlyBudgetHint = "Atur batas pengeluaran bulan ini biar lebih terkendali."
+    setBudget = "Atur Budget"
+    used = "terpakai"
+    usedLabel = "Terpakai"
+    budgetLimit = "Batas budget"
+    overBudget = "Melebihi budget"
+    remainingBudget = "Sisa budget"
+    budgetByCategory = "Budget per Kategori"
+    noCategoryBudget = "Belum ada budget kategori"
+    categoryBudgetExample = "Misalnya batasi Makan & Minum per bulan."
+    addCategoryBudgetPlus = "+ Tambah Budget Kategori"
+    spentOfLimit = { spent, limit -> "$spent dari $limit" }
+    overBudgetBy = { "Melebihi budget $it" }
+    almostOutRemaining = { "Hampir habis, sisa $it" }
+    remainingThisMonth = { "Sisa $it lagi bulan ini" }
+    chooseCategory = "Pilih Kategori"
+    allCategoriesHaveBudget = "Semua kategori pengeluaran sudah punya budget."
+    budgetForCategory = { "Budget $it" }
+    limitPerMonth = "Batas per bulan"
+    clearBudgetHint = "Kosongkan atau isi 0 lalu simpan untuk menghapus budget ini."
+    overBudgetWarning = { "Sudah melewati budget sebesar $it." }
+    almostBudgetWarning = { "Hampir mencapai budget, sisa $it." }
+    safeBudgetInfo = { "Masih aman, sisa $it untuk bulan ini." }
+    transactionsShown = { "$it transaksi ditampilkan" }
+    searchTransactions = "Cari deskripsi, kategori, atau dompet"
+    all = "Semua"
+    newest = "Terbaru"
+    oldest = "Terlama"
+    allMonths = "Semua Bulan"
+    allCategories = "Semua Kategori"
+    noTransactionsFound = "Tidak ada transaksi"
+    adjustFilterHint = "Coba ubah filter, atau catat transaksi baru lewat tombol +."
+    csvHeader = "Tanggal,Jenis,Kategori,Dompet,Ke Dompet,Deskripsi,Jumlah\n"
+    transactionNumber = { "Transaksi #${it}" }
+    addTransactionPlus = "+ Transaksi"
+    saveAmount = { "Simpan $it" }
+    completeAllTransactions = "Lengkapi jumlah, kategori, dan dompet di semua transaksi ya."
+    editTransaction = "Edit Transaksi"
+    transactionNotFound = "Transaksi tidak ditemukan"
+    maybeDeleted = "Mungkin sudah dihapus."
+    deleteTransaction = "Hapus Transaksi"
+    deleteTransactionConfirm = "Hapus transaksi ini?"
+    saveChanges = "Simpan Perubahan"
+    completeTransaction = "Lengkapi jumlah, kategori, dan dompet ya."
+    expenseAmount = "Jumlah Pengeluaran"
+    incomeAmount = "Jumlah Pemasukan"
+    amount = "Jumlah"
+    calculator = "Kalkulator"
+    searchCategory = "Cari kategori"
+    noMatchingCategory = "Tidak ada kategori yang cocok."
+    newCategoryPlus = "+ Kategori Baru"
+    recurringMonthly = "Transaksi berulang setiap bulan"
+    recurringMonthlyHint = "Otomatis tercatat lagi bulan depan. Bisa diubah di Profil."
+    newIncomeCategory = "Kategori Pemasukan Baru"
+    newExpenseCategory = "Kategori Pengeluaran Baru"
+    categoryName = "Nama kategori"
+    categoryNameEmpty = "Nama kategori tidak boleh kosong."
+    calculatorExample = "Contoh: 25000+15000×2"
+    invalidCalculation = "Hitungan tidak valid."
+    use = "Pakai"
+    editTransfer = "Edit Pindah Saldo"
+    needTwoWallets = "Butuh minimal 2 dompet"
+    addAnotherWalletHint = "Tambahkan dompet lain dulu di halaman Home ya."
+    fromWallet = "Dari dompet"
+    toWallet = "Ke dompet"
+    transferNote = "Pindah saldo tidak mengubah total saldo dan tidak dihitung pemasukan/pengeluaran."
+    deleteTransferConfirm = "Hapus pindah saldo ini?"
+    saveTransfer = "Simpan Pindah Saldo"
+    fillAmountFirst = "Isi jumlahnya dulu ya."
+    chooseWallets = "Pilih dompet asal dan tujuan."
+    walletsMustDiffer = "Dompet asal dan tujuan tidak boleh sama."
+    transferTo = { "ke $it" }
+    profileTitle = "Profil"
+    dataStoredLocally = "Data tersimpan lokal di HP ini"
+    walletsLabel = "Dompet"
+    recurringLabel = "Berulang"
+    reportMenuSubtitle = "Arus kas, saving rate, dan pengeluaran terbesar."
+    manageCategories = "Kelola Kategori"
+    categoriesSummary = { total, hidden -> "$total kategori · $hidden tersembunyi" }
+    userNameSection = "Nama Pengguna"
+    nameLabel = "Nama"
+    nameSaved = "Nama tersimpan."
+    recurringTransactions = "Transaksi Berulang"
+    recurringSectionHint = "Transaksi yang otomatis tercatat setiap bulan. Ketuk untuk mengubah atau menghentikannya."
+    noRecurring = "Belum ada transaksi berulang"
+    noRecurringHint = "Centang \"berulang setiap bulan\" saat mencatat gaji atau langganan."
+    privacySecurity = "Privasi & Keamanan"
+    hideBalanceSetting = "Sembunyikan saldo"
+    hideBalanceSettingHint = "Saldo disembunyikan setiap aplikasi dibuka."
+    pinLock = "Kunci PIN"
+    pinLockHint = "Minta PIN 4 digit saat aplikasi dibuka."
+    pinActive = "PIN aktif."
+    changePin = "Ubah PIN"
+    backupData = "Backup Data"
     backupDescription = "Simpan salinan data sebagai file JSON, atau pulihkan dari file backup UangKu. " +
         "Backup mencakup dompet, transaksi, budget, dan transaksi berulang. " +
         "Memulihkan backup akan mengganti semua data saat ini; file yang rusak " +
-        "akan ditolak tanpa mengubah data kamu.",
-    export = "Ekspor", import = "Impor", aboutUangKu = "Tentang UangKu",
-    aboutDescription = "v0.3.1 — pencatat keuangan pribadi yang full offline, tanpa login. " +
-        "Semua data tersimpan di perangkat ini saja.",
-    deleteAllData = "Hapus Semua Data", backupSaved = "Backup tersimpan.",
-    backupSaveFailed = "Backup gagal disimpan.", emptyFile = "File kosong",
-    backupRestored = "Backup berhasil dipulihkan.",
-    backupRestoreFailed = { "Gagal memulihkan backup: $it" },
-    dataUnchanged = "Data kamu saat ini tidak berubah.",
-    pinLockDisabled = "Kunci PIN dimatikan.", pinChanged = "PIN berhasil diubah.",
-    pinLockEnabled = "Kunci PIN aktif.",
-    deleteAllDataConfirmTitle = "Hapus semua data?",
+        "akan ditolak tanpa mengubah data kamu."
+    export = "Ekspor"
+    import = "Impor"
+    aboutUangKu = "Tentang UangKu"
+    aboutDescription = "v0.3.2 — pencatat keuangan pribadi yang full offline, tanpa login. " +
+        "Semua data tersimpan di perangkat ini saja."
+    deleteAllData = "Hapus Semua Data"
+    backupSaved = "Backup tersimpan."
+    backupSaveFailed = "Backup gagal disimpan."
+    emptyFile = "File kosong"
+    backupRestored = "Backup berhasil dipulihkan."
+    backupRestoreFailed = { "Gagal memulihkan backup: $it" }
+    dataUnchanged = "Data kamu saat ini tidak berubah."
+    pinLockDisabled = "Kunci PIN dimatikan."
+    pinChanged = "PIN berhasil diubah."
+    pinLockEnabled = "Kunci PIN aktif."
+    deleteAllDataConfirmTitle = "Hapus semua data?"
     deleteAllDataConfirmBody = "Semua dompet, transaksi, budget, dan pengaturan akan dihapus permanen dari HP ini. " +
-        "Ekspor backup dulu kalau masih dibutuhkan.",
-    yesDeleteAll = "Ya, hapus semua",
-    hiddenCategoryNote = "Kategori tersembunyi tidak muncul saat mencatat transaksi.",
-    expenseCategoryPlus = "+ Kategori Pengeluaran",
-    incomeCategoryPlus = "+ Kategori Pemasukan",
-    recurringRowSubtitle = { day, wallet -> "Setiap tanggal $day · $wallet" },
-    perMonth = "per bulan", editRecurring = "Edit Transaksi Berulang",
-    amountPerMonth = "Jumlah per bulan", dayOfMonthLabel = "Tanggal setiap bulan (1-31)",
-    recurringEditNote = "Perubahan berlaku untuk bulan berikutnya. Transaksi yang sudah tercatat tidak berubah.",
-    stopRecurring = "Hentikan transaksi berulang ini",
+        "Ekspor backup dulu kalau masih dibutuhkan."
+    yesDeleteAll = "Ya, hapus semua"
+    hiddenCategoryNote = "Kategori tersembunyi tidak muncul saat mencatat transaksi."
+    expenseCategoryPlus = "+ Kategori Pengeluaran"
+    incomeCategoryPlus = "+ Kategori Pemasukan"
+    recurringRowSubtitle = { day, wallet -> "Setiap tanggal $day · $wallet" }
+    perMonth = "per bulan"
+    editRecurring = "Edit Transaksi Berulang"
+    amountPerMonth = "Jumlah per bulan"
+    dayOfMonthLabel = "Tanggal setiap bulan (1-31)"
+    recurringEditNote = "Perubahan berlaku untuk bulan berikutnya. Transaksi yang sudah tercatat tidak berubah."
+    stopRecurring = "Hentikan transaksi berulang ini"
     stopRecurringConfirm = "Hentikan? Transaksi yang sudah tercatat tetap tersimpan, " +
-        "tapi tidak akan tercatat lagi bulan depan.",
-    recurringStopped = "Transaksi berulang dihentikan.", yesStop = "Ya, hentikan",
-    chooseCategoryFirst = "Pilih kategorinya dulu ya.",
-    chooseWalletFirst = "Pilih dompetnya dulu ya.",
-    dayRangeError = "Tanggal harus antara 1 sampai 31.",
-    recurringUpdated = "Transaksi berulang diperbarui.",
-    disablePinLock = "Matikan Kunci PIN", createPin = "Buat PIN",
-    currentPin = "PIN saat ini", newPin = "PIN baru (4 digit)",
-    repeatNewPin = "Ulangi PIN baru", currentPinWrong = "PIN saat ini salah.",
-    pinMustBe4 = "PIN baru harus 4 digit.", pinMismatch = "Ulangi PIN tidak sama.",
-    languageSetting = "Bahasa", languageSettingHint = "Bahasa tampilan aplikasi",
-    appearanceSetting = "Tampilan", appearanceSettingHint = "Mode terang atau gelap",
-    themeLight = "Terang", themeDark = "Gelap", themeSystem = "Sistem",
-    reportTitle = "Laporan", exportCsv = "Ekspor CSV",
-    previousPeriod = "Periode sebelumnya", nextPeriod = "Periode berikutnya",
-    periodMonth = "Bulan", periodQuarter = "Kuartal", periodYear = "Tahun",
-    quarterLabel = { q, y -> "Kuartal $q $y" },
-    lastMonth = "bulan lalu", lastQuarter = "kuartal lalu", lastYear = "tahun lalu",
-    newThisPeriod = "Baru di periode ini", noDataYet = "Belum ada data",
-    changeUp = { pct, prev -> "↑ $pct% dari $prev" },
-    changeDown = { pct, prev -> "↓ $pct% dari $prev" },
-    changeSame = { "Sama seperti $it" },
-    monthShort = listOf("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"),
-    difference = "Selisih", cashflowPositive = "Arus kas positif",
-    cashflowNegative = "Arus kas negatif", cashflowBalanced = "Arus kas seimbang",
-    savingRate = "Saving Rate", ofIncome = "dari pemasukan",
-    noIncomeYet = "belum ada pemasukan", cashflow6Months = "Arus Kas 6 Bulan",
-    topSpending = "Pengeluaran Terbesar", showLess = "Tampilkan sedikit",
-    noSpending = "Belum ada pengeluaran",
-    noSpendingHint = "Pengeluaran di periode ini akan dirangkum di sini.",
-    insightTitle = "Insight UangKu",
+        "tapi tidak akan tercatat lagi bulan depan."
+    recurringStopped = "Transaksi berulang dihentikan."
+    yesStop = "Ya, hentikan"
+    chooseCategoryFirst = "Pilih kategorinya dulu ya."
+    chooseWalletFirst = "Pilih dompetnya dulu ya."
+    dayRangeError = "Tanggal harus antara 1 sampai 31."
+    recurringUpdated = "Transaksi berulang diperbarui."
+    disablePinLock = "Matikan Kunci PIN"
+    createPin = "Buat PIN"
+    currentPin = "PIN saat ini"
+    newPin = "PIN baru (4 digit)"
+    repeatNewPin = "Ulangi PIN baru"
+    currentPinWrong = "PIN saat ini salah."
+    pinMustBe4 = "PIN baru harus 4 digit."
+    pinMismatch = "Ulangi PIN tidak sama."
+    languageSetting = "Bahasa"
+    languageSettingHint = "Bahasa tampilan aplikasi"
+    appearanceSetting = "Tampilan"
+    appearanceSettingHint = "Mode terang atau gelap"
+    themeLight = "Terang"
+    themeDark = "Gelap"
+    themeSystem = "Sistem"
+    reportTitle = "Laporan"
+    exportCsv = "Ekspor CSV"
+    previousPeriod = "Periode sebelumnya"
+    nextPeriod = "Periode berikutnya"
+    periodMonth = "Bulan"
+    periodQuarter = "Kuartal"
+    periodYear = "Tahun"
+    quarterLabel = { q, y -> "Kuartal $q $y" }
+    lastMonth = "bulan lalu"
+    lastQuarter = "kuartal lalu"
+    lastYear = "tahun lalu"
+    newThisPeriod = "Baru di periode ini"
+    noDataYet = "Belum ada data"
+    changeUp = { pct, prev -> "↑ $pct% dari $prev" }
+    changeDown = { pct, prev -> "↓ $pct% dari $prev" }
+    changeSame = { "Sama seperti $it" }
+    monthShort = listOf("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
+    difference = "Selisih"
+    cashflowPositive = "Arus kas positif"
+    cashflowNegative = "Arus kas negatif"
+    cashflowBalanced = "Arus kas seimbang"
+    savingRate = "Saving Rate"
+    ofIncome = "dari pemasukan"
+    noIncomeYet = "belum ada pemasukan"
+    cashflow6Months = "Arus Kas 6 Bulan"
+    topSpending = "Pengeluaran Terbesar"
+    showLess = "Tampilkan sedikit"
+    noSpending = "Belum ada pengeluaran"
+    noSpendingHint = "Pengeluaran di periode ini akan dirangkum di sini."
+    insightTitle = "Insight UangKu"
     insightEmpty = "Belum ada transaksi di periode ini. Catat pemasukan dan pengeluaranmu, " +
-        "nanti insight-nya muncul di sini.",
-    insightOverIncome = { "Pengeluaranmu $it lebih besar dari pemasukan periode ini, hati-hati ya." },
-    insightSavingGood = { "Saving rate kamu $it%, di atas target sehat 20%. Pertahankan ya." },
-    insightSavingLow = { "Saving rate kamu $it%, masih di bawah target sehat 20%. Sedikit lagi, kamu bisa." },
-    insightSavingNegative = { "Saving rate kamu $it% periode ini. Yuk sisihkan sedikit dari pemasukan berikutnya." },
-    insightNoIncome = "Belum ada pemasukan tercatat di periode ini, jadi saving rate belum bisa dihitung.",
-    insightTopCategory = { name, amt, pct -> "Pengeluaran terbesar kamu $name sebesar $amt ($pct%)." },
-    insightTopUp = { name, pct, change, prev -> "Pengeluaran terbesar kamu $name ($pct%), naik $change% dari $prev." },
-    insightTopDown = { name, pct, change, prev -> "Pengeluaran terbesar kamu $name ($pct%), turun $change% dari $prev. Bagus." },
-    insightTopSame = { name, pct, prev -> "Pengeluaran terbesar kamu $name ($pct%), sama seperti $prev." },
-    insightExpenseUp = { change, prev -> "Total pengeluaran naik $change% dibanding $prev." },
-    insightExpenseDown = { change, prev -> "Total pengeluaran turun $change% dibanding $prev." },
-    csvReportTitle = "Laporan UangKu\n", csvPeriod = "Periode,",
-    csvIncome = "Pemasukan,", csvExpense = "Pengeluaran,", csvDifference = "Selisih,",
-    csvSavingRate = "Saving Rate (%),",
-    csvCategoryHeader = "Kategori Pengeluaran,Jumlah,Persen\n",
-    welcomeTitle = "Selamat datang di UangKu",
-    welcomeSubtitle = "Catat keuanganmu dengan tenang dan rapi, langsung dari HP ini.",
-    fullOffline = "Full offline", noLogin = "Tanpa login",
-    dataOnThisPhone = "Data di HP ini", getToKnow = "Kenalan dulu yuk",
-    getToKnowSubtitle = "Nama dan dompet pertamamu, setelah itu langsung bisa mencatat.",
-    yourName = "Nama kamu", firstWalletName = "Nama dompet pertama",
-    walletIcon = "Ikon dompet",
-    initialBalanceOptional = "Saldo awal (opsional, tidak dihitung pemasukan)",
-    startNow = "Mulai Sekarang", fillNameFirst = "Isi nama kamu dulu ya.",
-    dataStoredOnlyHere = "Semua data tersimpan di HP ini saja, tanpa internet.",
-    defaultWalletName = "Dompet Utama",
-    helloName = { "Halo, $it" }, uangkuLocked = "UangKu terkunci",
-    enterPin = "Masukkan PIN 4 digit untuk membuka UangKu.",
+        "nanti insight-nya muncul di sini."
+    insightOverIncome = { "Pengeluaranmu $it lebih besar dari pemasukan periode ini, hati-hati ya." }
+    insightSavingGood = { "Saving rate kamu $it%, di atas target sehat 20%. Pertahankan ya." }
+    insightSavingLow = { "Saving rate kamu $it%, masih di bawah target sehat 20%. Sedikit lagi, kamu bisa." }
+    insightSavingNegative = { "Saving rate kamu $it% periode ini. Yuk sisihkan sedikit dari pemasukan berikutnya." }
+    insightNoIncome = "Belum ada pemasukan tercatat di periode ini, jadi saving rate belum bisa dihitung."
+    insightTopCategory = { name, amt, pct -> "Pengeluaran terbesar kamu $name sebesar $amt ($pct%)." }
+    insightTopUp = { name, pct, change, prev -> "Pengeluaran terbesar kamu $name ($pct%), naik $change% dari $prev." }
+    insightTopDown = { name, pct, change, prev -> "Pengeluaran terbesar kamu $name ($pct%), turun $change% dari $prev. Bagus." }
+    insightTopSame = { name, pct, prev -> "Pengeluaran terbesar kamu $name ($pct%), sama seperti $prev." }
+    insightExpenseUp = { change, prev -> "Total pengeluaran naik $change% dibanding $prev." }
+    insightExpenseDown = { change, prev -> "Total pengeluaran turun $change% dibanding $prev." }
+    csvReportTitle = "Laporan UangKu\n"
+    csvPeriod = "Periode,"
+    csvIncome = "Pemasukan,"
+    csvExpense = "Pengeluaran,"
+    csvDifference = "Selisih,"
+    csvSavingRate = "Saving Rate (%),"
+    csvCategoryHeader = "Kategori Pengeluaran,Jumlah,Persen\n"
+    welcomeTitle = "Selamat datang di UangKu"
+    welcomeSubtitle = "Catat keuanganmu dengan tenang dan rapi, langsung dari HP ini."
+    fullOffline = "Full offline"
+    noLogin = "Tanpa login"
+    dataOnThisPhone = "Data di HP ini"
+    getToKnow = "Kenalan dulu yuk"
+    getToKnowSubtitle = "Nama dan dompet pertamamu, setelah itu langsung bisa mencatat."
+    yourName = "Nama kamu"
+    firstWalletName = "Nama dompet pertama"
+    walletIcon = "Ikon dompet"
+    initialBalanceOptional = "Saldo awal (opsional, tidak dihitung pemasukan)"
+    startNow = "Mulai Sekarang"
+    fillNameFirst = "Isi nama kamu dulu ya."
+    dataStoredOnlyHere = "Semua data tersimpan di HP ini saja, tanpa internet."
+    defaultWalletName = "Dompet Utama"
+    helloName = { "Halo, $it" }
+    uangkuLocked = "UangKu terkunci"
+    enterPin = "Masukkan PIN 4 digit untuk membuka UangKu."
     wrongPin = "PIN salah, coba lagi ya."
-)
+}
 
-val EnStrings = AppStrings(
-    language = AppLanguage.EN, locale = Locale.US,
-    cancel = "Cancel", save = "Save", delete = "Delete", close = "Close",
-    back = "Back", yesDelete = "Yes, delete", income = "Income",
-    expense = "Expenses", transfer = "Transfer", budget = "Budget",
-    profile = "Profile", home = "Home", transactions = "Transactions",
-    category = "Category", wallet = "Wallet",
-    descriptionOptional = "Description (optional)", others = "Others",
-    today = "Today", yesterday = "Yesterday",
-    addTransaction = "Add Transaction", select = "Select",
-    show = "Show", hide = "Hide", edit = "Edit", add = "Add",
-    greetingMorning = "Good morning", greetingAfternoon = "Good afternoon",
-    greetingEvening = "Good evening", greetingNight = "Good night",
-    totalBalance = "Total Balance", showBalance = "Show balance",
-    hideBalanceCd = "Hide balance",
-    cashflowHidden = "This month's cash flow is hidden",
-    netThisMonth = { "$it this month" }, netNegativeThisMonth = { "$it this month" },
-    myWallets = "My Wallets", addPlus = "+ Add", noWallets = "No wallets yet",
-    addFirstWallet = "Add your first wallet.",
-    addWalletPlus = "+ Add Wallet", balance = "Balance",
-    spendingOf = { "Spending in $it" },
-    noSpendingThisMonth = "No spending this month yet",
-    firstNoteHere = "Your first record will show up here.",
-    recordExpense = "Record Expense", totalOut = "Total Spent",
-    reportCardTitle = "Financial Report",
-    reportCardSubtitle = "Cash flow, saving rate, and insights this month.",
-    latestTransactions = "Latest Transactions", seeAll = "See All",
-    noTransactions = "No transactions yet",
-    startRecording = "Start tracking your money.",
-    recordTransactionPlus = "+ Record Transaction",
-    addWallet = "Add Wallet", editWallet = "Edit Wallet",
-    walletName = "Wallet name",
-    initialBalanceNotIncome = "Initial balance (not counted as income)",
-    deleteWallet = "Delete wallet",
+val EnStrings = AppStrings().apply {
+    language = AppLanguage.EN
+    locale = Locale.US
+    cancel = "Cancel"
+    save = "Save"
+    delete = "Delete"
+    close = "Close"
+    back = "Back"
+    yesDelete = "Yes, delete"
+    income = "Income"
+    expense = "Expenses"
+    transfer = "Transfer"
+    budget = "Budget"
+    profile = "Profile"
+    home = "Home"
+    transactions = "Transactions"
+    category = "Category"
+    wallet = "Wallet"
+    descriptionOptional = "Description (optional)"
+    others = "Others"
+    today = "Today"
+    yesterday = "Yesterday"
+    addTransaction = "Add Transaction"
+    select = "Select"
+    show = "Show"
+    hide = "Hide"
+    edit = "Edit"
+    add = "Add"
+    greetingMorning = "Good morning"
+    greetingAfternoon = "Good afternoon"
+    greetingEvening = "Good evening"
+    greetingNight = "Good night"
+    totalBalance = "Total Balance"
+    showBalance = "Show balance"
+    hideBalanceCd = "Hide balance"
+    cashflowHidden = "This month's cash flow is hidden"
+    netThisMonth = { "$it this month" }
+    netNegativeThisMonth = { "$it this month" }
+    myWallets = "My Wallets"
+    addPlus = "+ Add"
+    noWallets = "No wallets yet"
+    addFirstWallet = "Add your first wallet."
+    addWalletPlus = "+ Add Wallet"
+    balance = "Balance"
+    spendingOf = { "Spending in $it" }
+    noSpendingThisMonth = "No spending this month yet"
+    firstNoteHere = "Your first record will show up here."
+    recordExpense = "Record Expense"
+    totalOut = "Total Spent"
+    reportCardTitle = "Financial Report"
+    reportCardSubtitle = "Cash flow, saving rate, and insights this month."
+    latestTransactions = "Latest Transactions"
+    seeAll = "See All"
+    noTransactions = "No transactions yet"
+    startRecording = "Start tracking your money."
+    recordTransactionPlus = "+ Record Transaction"
+    addWallet = "Add Wallet"
+    editWallet = "Edit Wallet"
+    walletName = "Wallet name"
+    initialBalanceNotIncome = "Initial balance (not counted as income)"
+    deleteWallet = "Delete wallet"
     deleteWalletConfirm = "Delete this wallet? A wallet that already has transactions cannot be deleted, " +
-        "and its recurring transactions will be deleted too.",
-    walletHasTransactions = "This wallet already has transactions, so it cannot be deleted.",
-    walletNameEmpty = "Wallet name cannot be empty.",
-    budgetLimitOf = { "Spending limit for $it" }, monthlyBudget = "Monthly Budget",
-    setPlus = "+ Set", change = "Change", noMonthlyBudget = "No monthly budget yet",
-    setMonthlyBudgetHint = "Set this month's spending limit to stay in control.",
-    setBudget = "Set Budget", used = "used", usedLabel = "Spent",
-    budgetLimit = "Budget limit", overBudget = "Over budget",
-    remainingBudget = "Remaining budget", budgetByCategory = "Budget by Category",
-    noCategoryBudget = "No category budgets yet",
-    categoryBudgetExample = "For example, cap Food & Dining per month.",
-    addCategoryBudgetPlus = "+ Add Category Budget",
-    spentOfLimit = { spent, limit -> "$spent of $limit" },
-    overBudgetBy = { "Over budget by $it" },
-    almostOutRemaining = { "Almost out, $it left" },
-    remainingThisMonth = { "$it left this month" },
-    chooseCategory = "Choose Category",
-    allCategoriesHaveBudget = "All expense categories already have a budget.",
-    budgetForCategory = { "$it Budget" }, limitPerMonth = "Limit per month",
-    clearBudgetHint = "Clear it or enter 0 and save to remove this budget.",
-    overBudgetWarning = { "Already over budget by $it." },
-    almostBudgetWarning = { "Almost at the budget, $it left." },
-    safeBudgetInfo = { "Still safe, $it left for this month." },
-    transactionsShown = { "$it transactions shown" },
-    searchTransactions = "Search description, category, or wallet",
-    all = "All", newest = "Newest", oldest = "Oldest",
-    allMonths = "All Months", allCategories = "All Categories",
-    noTransactionsFound = "No transactions",
-    adjustFilterHint = "Try changing the filters, or record a new transaction with the + button.",
-    csvHeader = "Date,Type,Category,Wallet,To Wallet,Description,Amount\n",
-    transactionNumber = { "Transaction #${it}" },
-    addTransactionPlus = "+ Transaction", saveAmount = { "Save $it" },
-    completeAllTransactions = "Please complete the amount, category, and wallet for every transaction.",
-    editTransaction = "Edit Transaction",
-    transactionNotFound = "Transaction not found", maybeDeleted = "It may have been deleted.",
-    deleteTransaction = "Delete Transaction",
-    deleteTransactionConfirm = "Delete this transaction?",
-    saveChanges = "Save Changes",
-    completeTransaction = "Please complete the amount, category, and wallet.",
-    expenseAmount = "Expense Amount", incomeAmount = "Income Amount",
-    amount = "Amount", calculator = "Calculator",
-    searchCategory = "Search categories", noMatchingCategory = "No matching category.",
-    newCategoryPlus = "+ New Category",
-    recurringMonthly = "Repeats every month",
-    recurringMonthlyHint = "Recorded automatically next month. Manage it in Profile.",
-    newIncomeCategory = "New Income Category",
-    newExpenseCategory = "New Expense Category",
-    categoryName = "Category name",
-    categoryNameEmpty = "Category name cannot be empty.",
-    calculatorExample = "Example: 25000+15000×2",
-    invalidCalculation = "Invalid calculation.", use = "Use",
-    editTransfer = "Edit Transfer", needTwoWallets = "You need at least 2 wallets",
-    addAnotherWalletHint = "Add another wallet on the Home page first.",
-    fromWallet = "From wallet", toWallet = "To wallet",
-    transferNote = "A transfer does not change your total balance and is not counted as income or expense.",
-    deleteTransferConfirm = "Delete this transfer?",
-    saveTransfer = "Save Transfer", fillAmountFirst = "Please enter the amount first.",
-    chooseWallets = "Choose the source and destination wallets.",
-    walletsMustDiffer = "Source and destination wallets must be different.",
-    transferTo = { "to $it" },
-    profileTitle = "Profile", dataStoredLocally = "Data is stored locally on this phone",
-    walletsLabel = "Wallets", recurringLabel = "Recurring",
-    reportMenuSubtitle = "Cash flow, saving rate, and top spending.",
-    manageCategories = "Manage Categories",
-    categoriesSummary = { total, hidden -> "$total categories · $hidden hidden" },
-    userNameSection = "User Name", nameLabel = "Name", nameSaved = "Name saved.",
-    recurringTransactions = "Recurring Transactions",
-    recurringSectionHint = "Transactions recorded automatically every month. Tap to edit or stop them.",
-    noRecurring = "No recurring transactions yet",
-    noRecurringHint = "Tick \"repeats every month\" when recording salary or subscriptions.",
-    privacySecurity = "Privacy & Security", hideBalanceSetting = "Hide balance",
-    hideBalanceSettingHint = "Balance is hidden every time the app opens.",
-    pinLock = "PIN Lock", pinLockHint = "Ask for a 4-digit PIN when the app opens.",
-    pinActive = "PIN is active.", changePin = "Change PIN", backupData = "Data Backup",
+        "and its recurring transactions will be deleted too."
+    walletHasTransactions = "This wallet already has transactions, so it cannot be deleted."
+    walletNameEmpty = "Wallet name cannot be empty."
+    budgetLimitOf = { "Spending limit for $it" }
+    monthlyBudget = "Monthly Budget"
+    setPlus = "+ Set"
+    change = "Change"
+    noMonthlyBudget = "No monthly budget yet"
+    setMonthlyBudgetHint = "Set this month's spending limit to stay in control."
+    setBudget = "Set Budget"
+    used = "used"
+    usedLabel = "Spent"
+    budgetLimit = "Budget limit"
+    overBudget = "Over budget"
+    remainingBudget = "Remaining budget"
+    budgetByCategory = "Budget by Category"
+    noCategoryBudget = "No category budgets yet"
+    categoryBudgetExample = "For example, cap Food & Dining per month."
+    addCategoryBudgetPlus = "+ Add Category Budget"
+    spentOfLimit = { spent, limit -> "$spent of $limit" }
+    overBudgetBy = { "Over budget by $it" }
+    almostOutRemaining = { "Almost out, $it left" }
+    remainingThisMonth = { "$it left this month" }
+    chooseCategory = "Choose Category"
+    allCategoriesHaveBudget = "All expense categories already have a budget."
+    budgetForCategory = { "$it Budget" }
+    limitPerMonth = "Limit per month"
+    clearBudgetHint = "Clear it or enter 0 and save to remove this budget."
+    overBudgetWarning = { "Already over budget by $it." }
+    almostBudgetWarning = { "Almost at the budget, $it left." }
+    safeBudgetInfo = { "Still safe, $it left for this month." }
+    transactionsShown = { "$it transactions shown" }
+    searchTransactions = "Search description, category, or wallet"
+    all = "All"
+    newest = "Newest"
+    oldest = "Oldest"
+    allMonths = "All Months"
+    allCategories = "All Categories"
+    noTransactionsFound = "No transactions"
+    adjustFilterHint = "Try changing the filters, or record a new transaction with the + button."
+    csvHeader = "Date,Type,Category,Wallet,To Wallet,Description,Amount\n"
+    transactionNumber = { "Transaction #${it}" }
+    addTransactionPlus = "+ Transaction"
+    saveAmount = { "Save $it" }
+    completeAllTransactions = "Please complete the amount, category, and wallet for every transaction."
+    editTransaction = "Edit Transaction"
+    transactionNotFound = "Transaction not found"
+    maybeDeleted = "It may have been deleted."
+    deleteTransaction = "Delete Transaction"
+    deleteTransactionConfirm = "Delete this transaction?"
+    saveChanges = "Save Changes"
+    completeTransaction = "Please complete the amount, category, and wallet."
+    expenseAmount = "Expense Amount"
+    incomeAmount = "Income Amount"
+    amount = "Amount"
+    calculator = "Calculator"
+    searchCategory = "Search categories"
+    noMatchingCategory = "No matching category."
+    newCategoryPlus = "+ New Category"
+    recurringMonthly = "Repeats every month"
+    recurringMonthlyHint = "Recorded automatically next month. Manage it in Profile."
+    newIncomeCategory = "New Income Category"
+    newExpenseCategory = "New Expense Category"
+    categoryName = "Category name"
+    categoryNameEmpty = "Category name cannot be empty."
+    calculatorExample = "Example: 25000+15000×2"
+    invalidCalculation = "Invalid calculation."
+    use = "Use"
+    editTransfer = "Edit Transfer"
+    needTwoWallets = "You need at least 2 wallets"
+    addAnotherWalletHint = "Add another wallet on the Home page first."
+    fromWallet = "From wallet"
+    toWallet = "To wallet"
+    transferNote = "A transfer does not change your total balance and is not counted as income or expense."
+    deleteTransferConfirm = "Delete this transfer?"
+    saveTransfer = "Save Transfer"
+    fillAmountFirst = "Please enter the amount first."
+    chooseWallets = "Choose the source and destination wallets."
+    walletsMustDiffer = "Source and destination wallets must be different."
+    transferTo = { "to $it" }
+    profileTitle = "Profile"
+    dataStoredLocally = "Data is stored locally on this phone"
+    walletsLabel = "Wallets"
+    recurringLabel = "Recurring"
+    reportMenuSubtitle = "Cash flow, saving rate, and top spending."
+    manageCategories = "Manage Categories"
+    categoriesSummary = { total, hidden -> "$total categories · $hidden hidden" }
+    userNameSection = "User Name"
+    nameLabel = "Name"
+    nameSaved = "Name saved."
+    recurringTransactions = "Recurring Transactions"
+    recurringSectionHint = "Transactions recorded automatically every month. Tap to edit or stop them."
+    noRecurring = "No recurring transactions yet"
+    noRecurringHint = "Tick \"repeats every month\" when recording salary or subscriptions."
+    privacySecurity = "Privacy & Security"
+    hideBalanceSetting = "Hide balance"
+    hideBalanceSettingHint = "Balance is hidden every time the app opens."
+    pinLock = "PIN Lock"
+    pinLockHint = "Ask for a 4-digit PIN when the app opens."
+    pinActive = "PIN is active."
+    changePin = "Change PIN"
+    backupData = "Data Backup"
     backupDescription = "Save a copy of your data as a JSON file, or restore from a UangKu backup file. " +
         "The backup includes wallets, transactions, budgets, and recurring transactions. " +
         "Restoring a backup replaces all current data; a damaged file " +
-        "is rejected without changing your data.",
-    export = "Export", import = "Import", aboutUangKu = "About UangKu",
-    aboutDescription = "v0.3.1 — a personal finance tracker that is fully offline, no login. " +
-        "All data stays on this device only.",
-    deleteAllData = "Delete All Data", backupSaved = "Backup saved.",
-    backupSaveFailed = "Failed to save backup.", emptyFile = "Empty file",
-    backupRestored = "Backup restored successfully.",
-    backupRestoreFailed = { "Failed to restore backup: $it" },
-    dataUnchanged = "Your current data is unchanged.",
-    pinLockDisabled = "PIN lock turned off.", pinChanged = "PIN changed successfully.",
-    pinLockEnabled = "PIN lock is active.",
-    deleteAllDataConfirmTitle = "Delete all data?",
+        "is rejected without changing your data."
+    export = "Export"
+    import = "Import"
+    aboutUangKu = "About UangKu"
+    aboutDescription = "v0.3.2 — a personal finance tracker that is fully offline, no login. " +
+        "All data stays on this device only."
+    deleteAllData = "Delete All Data"
+    backupSaved = "Backup saved."
+    backupSaveFailed = "Failed to save backup."
+    emptyFile = "Empty file"
+    backupRestored = "Backup restored successfully."
+    backupRestoreFailed = { "Failed to restore backup: $it" }
+    dataUnchanged = "Your current data is unchanged."
+    pinLockDisabled = "PIN lock turned off."
+    pinChanged = "PIN changed successfully."
+    pinLockEnabled = "PIN lock is active."
+    deleteAllDataConfirmTitle = "Delete all data?"
     deleteAllDataConfirmBody = "All wallets, transactions, budgets, and settings will be permanently deleted from this phone. " +
-        "Export a backup first if you still need it.",
-    yesDeleteAll = "Yes, delete all",
-    hiddenCategoryNote = "Hidden categories do not appear when recording a transaction.",
-    expenseCategoryPlus = "+ Expense Category",
-    incomeCategoryPlus = "+ Income Category",
-    recurringRowSubtitle = { day, wallet -> "Every day $day · $wallet" },
-    perMonth = "per month", editRecurring = "Edit Recurring Transaction",
-    amountPerMonth = "Amount per month", dayOfMonthLabel = "Day of month (1-31)",
-    recurringEditNote = "Changes apply from next month. Already recorded transactions do not change.",
-    stopRecurring = "Stop this recurring transaction",
+        "Export a backup first if you still need it."
+    yesDeleteAll = "Yes, delete all"
+    hiddenCategoryNote = "Hidden categories do not appear when recording a transaction."
+    expenseCategoryPlus = "+ Expense Category"
+    incomeCategoryPlus = "+ Income Category"
+    recurringRowSubtitle = { day, wallet -> "Every day $day · $wallet" }
+    perMonth = "per month"
+    editRecurring = "Edit Recurring Transaction"
+    amountPerMonth = "Amount per month"
+    dayOfMonthLabel = "Day of month (1-31)"
+    recurringEditNote = "Changes apply from next month. Already recorded transactions do not change."
+    stopRecurring = "Stop this recurring transaction"
     stopRecurringConfirm = "Stop it? Already recorded transactions stay saved, " +
-        "but it will not be recorded again next month.",
-    recurringStopped = "Recurring transaction stopped.", yesStop = "Yes, stop it",
-    chooseCategoryFirst = "Please choose a category first.",
-    chooseWalletFirst = "Please choose a wallet first.",
-    dayRangeError = "Day must be between 1 and 31.",
-    recurringUpdated = "Recurring transaction updated.",
-    disablePinLock = "Turn Off PIN Lock", createPin = "Create PIN",
-    currentPin = "Current PIN", newPin = "New PIN (4 digits)",
-    repeatNewPin = "Repeat new PIN", currentPinWrong = "Current PIN is wrong.",
-    pinMustBe4 = "New PIN must be 4 digits.", pinMismatch = "Repeated PIN does not match.",
-    languageSetting = "Language", languageSettingHint = "App display language",
-    appearanceSetting = "Appearance", appearanceSettingHint = "Light or dark mode",
-    themeLight = "Light", themeDark = "Dark", themeSystem = "System",
-    reportTitle = "Report", exportCsv = "Export CSV",
-    previousPeriod = "Previous period", nextPeriod = "Next period",
-    periodMonth = "Month", periodQuarter = "Quarter", periodYear = "Year",
-    quarterLabel = { q, y -> "Quarter $q $y" },
-    lastMonth = "last month", lastQuarter = "last quarter", lastYear = "last year",
-    newThisPeriod = "New this period", noDataYet = "No data yet",
-    changeUp = { pct, prev -> "↑ $pct% vs $prev" },
-    changeDown = { pct, prev -> "↓ $pct% vs $prev" },
-    changeSame = { "Same as $it" },
-    monthShort = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
-    difference = "Difference", cashflowPositive = "Positive cash flow",
-    cashflowNegative = "Negative cash flow", cashflowBalanced = "Balanced cash flow",
-    savingRate = "Saving Rate", ofIncome = "of income",
-    noIncomeYet = "no income yet", cashflow6Months = "6-Month Cash Flow",
-    topSpending = "Top Spending", showLess = "Show less",
-    noSpending = "No spending yet",
-    noSpendingHint = "Spending in this period will be summarized here.",
-    insightTitle = "UangKu Insight",
+        "but it will not be recorded again next month."
+    recurringStopped = "Recurring transaction stopped."
+    yesStop = "Yes, stop it"
+    chooseCategoryFirst = "Please choose a category first."
+    chooseWalletFirst = "Please choose a wallet first."
+    dayRangeError = "Day must be between 1 and 31."
+    recurringUpdated = "Recurring transaction updated."
+    disablePinLock = "Turn Off PIN Lock"
+    createPin = "Create PIN"
+    currentPin = "Current PIN"
+    newPin = "New PIN (4 digits)"
+    repeatNewPin = "Repeat new PIN"
+    currentPinWrong = "Current PIN is wrong."
+    pinMustBe4 = "New PIN must be 4 digits."
+    pinMismatch = "Repeated PIN does not match."
+    languageSetting = "Language"
+    languageSettingHint = "App display language"
+    appearanceSetting = "Appearance"
+    appearanceSettingHint = "Light or dark mode"
+    themeLight = "Light"
+    themeDark = "Dark"
+    themeSystem = "System"
+    reportTitle = "Report"
+    exportCsv = "Export CSV"
+    previousPeriod = "Previous period"
+    nextPeriod = "Next period"
+    periodMonth = "Month"
+    periodQuarter = "Quarter"
+    periodYear = "Year"
+    quarterLabel = { q, y -> "Quarter $q $y" }
+    lastMonth = "last month"
+    lastQuarter = "last quarter"
+    lastYear = "last year"
+    newThisPeriod = "New this period"
+    noDataYet = "No data yet"
+    changeUp = { pct, prev -> "↑ $pct% vs $prev" }
+    changeDown = { pct, prev -> "↓ $pct% vs $prev" }
+    changeSame = { "Same as $it" }
+    monthShort = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    difference = "Difference"
+    cashflowPositive = "Positive cash flow"
+    cashflowNegative = "Negative cash flow"
+    cashflowBalanced = "Balanced cash flow"
+    savingRate = "Saving Rate"
+    ofIncome = "of income"
+    noIncomeYet = "no income yet"
+    cashflow6Months = "6-Month Cash Flow"
+    topSpending = "Top Spending"
+    showLess = "Show less"
+    noSpending = "No spending yet"
+    noSpendingHint = "Spending in this period will be summarized here."
+    insightTitle = "UangKu Insight"
     insightEmpty = "No transactions in this period yet. Record your income and expenses, " +
-        "and insights will appear here.",
-    insightOverIncome = { "Your spending is $it more than your income this period, be careful." },
-    insightSavingGood = { "Your saving rate is $it%, above the healthy 20% target. Keep it up." },
-    insightSavingLow = { "Your saving rate is $it%, still below the healthy 20% target. Almost there, you can do it." },
-    insightSavingNegative = { "Your saving rate is $it% this period. Set a little aside from your next income." },
-    insightNoIncome = "No income recorded this period, so the saving rate cannot be calculated yet.",
-    insightTopCategory = { name, amt, pct -> "Your biggest spending is $name at $amt ($pct%)." },
-    insightTopUp = { name, pct, change, prev -> "Your biggest spending is $name ($pct%), up $change% vs $prev." },
-    insightTopDown = { name, pct, change, prev -> "Your biggest spending is $name ($pct%), down $change% vs $prev. Nice." },
-    insightTopSame = { name, pct, prev -> "Your biggest spending is $name ($pct%), same as $prev." },
-    insightExpenseUp = { change, prev -> "Total spending is up $change% vs $prev." },
-    insightExpenseDown = { change, prev -> "Total spending is down $change% vs $prev." },
-    csvReportTitle = "UangKu Report\n", csvPeriod = "Period,",
-    csvIncome = "Income,", csvExpense = "Expenses,", csvDifference = "Difference,",
-    csvSavingRate = "Saving Rate (%),",
-    csvCategoryHeader = "Expense Category,Amount,Percent\n",
-    welcomeTitle = "Welcome to UangKu",
-    welcomeSubtitle = "Track your money calmly and neatly, right from this phone.",
-    fullOffline = "Fully offline", noLogin = "No login",
-    dataOnThisPhone = "Data on this phone", getToKnow = "Let's get to know you",
-    getToKnowSubtitle = "Your name and first wallet, then you can start recording.",
-    yourName = "Your name", firstWalletName = "First wallet name",
-    walletIcon = "Wallet icon",
-    initialBalanceOptional = "Initial balance (optional, not counted as income)",
-    startNow = "Get Started", fillNameFirst = "Please enter your name first.",
-    dataStoredOnlyHere = "All data is stored on this phone only, without internet.",
-    defaultWalletName = "Main Wallet",
-    helloName = { "Hello, $it" }, uangkuLocked = "UangKu is locked",
-    enterPin = "Enter your 4-digit PIN to open UangKu.",
+        "and insights will appear here."
+    insightOverIncome = { "Your spending is $it more than your income this period, be careful." }
+    insightSavingGood = { "Your saving rate is $it%, above the healthy 20% target. Keep it up." }
+    insightSavingLow = { "Your saving rate is $it%, still below the healthy 20% target. Almost there, you can do it." }
+    insightSavingNegative = { "Your saving rate is $it% this period. Set a little aside from your next income." }
+    insightNoIncome = "No income recorded this period, so the saving rate cannot be calculated yet."
+    insightTopCategory = { name, amt, pct -> "Your biggest spending is $name at $amt ($pct%)." }
+    insightTopUp = { name, pct, change, prev -> "Your biggest spending is $name ($pct%), up $change% vs $prev." }
+    insightTopDown = { name, pct, change, prev -> "Your biggest spending is $name ($pct%), down $change% vs $prev. Nice." }
+    insightTopSame = { name, pct, prev -> "Your biggest spending is $name ($pct%), same as $prev." }
+    insightExpenseUp = { change, prev -> "Total spending is up $change% vs $prev." }
+    insightExpenseDown = { change, prev -> "Total spending is down $change% vs $prev." }
+    csvReportTitle = "UangKu Report\n"
+    csvPeriod = "Period,"
+    csvIncome = "Income,"
+    csvExpense = "Expenses,"
+    csvDifference = "Difference,"
+    csvSavingRate = "Saving Rate (%),"
+    csvCategoryHeader = "Expense Category,Amount,Percent\n"
+    welcomeTitle = "Welcome to UangKu"
+    welcomeSubtitle = "Track your money calmly and neatly, right from this phone."
+    fullOffline = "Fully offline"
+    noLogin = "No login"
+    dataOnThisPhone = "Data on this phone"
+    getToKnow = "Let's get to know you"
+    getToKnowSubtitle = "Your name and first wallet, then you can start recording."
+    yourName = "Your name"
+    firstWalletName = "First wallet name"
+    walletIcon = "Wallet icon"
+    initialBalanceOptional = "Initial balance (optional, not counted as income)"
+    startNow = "Get Started"
+    fillNameFirst = "Please enter your name first."
+    dataStoredOnlyHere = "All data is stored on this phone only, without internet."
+    defaultWalletName = "Main Wallet"
+    helloName = { "Hello, $it" }
+    uangkuLocked = "UangKu is locked"
+    enterPin = "Enter your 4-digit PIN to open UangKu."
     wrongPin = "Wrong PIN, please try again."
-)
+}
 
 val LocalStrings = compositionLocalOf { IdStrings }
 
