@@ -60,7 +60,9 @@ data class Snapshot(
     val categories: List<Category>,
     val transactions: List<Tx>,
     val budgets: List<Budget>,
-    val recurringRules: List<RecurringRule> = emptyList()
+    val recurringRules: List<RecurringRule> = emptyList(),
+    val language: AppLanguage = AppLanguage.ID,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM
 ) {
     fun walletBalance(walletId: Long): Long {
         val wallet = wallets.firstOrNull { it.id == walletId } ?: return 0L
@@ -266,7 +268,13 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 1) 
             categories = categories,
             transactions = transactions,
             budgets = budgets,
-            recurringRules = recurringRules
+            recurringRules = recurringRules,
+            language = if (getMeta("language") == "en") AppLanguage.EN else AppLanguage.ID,
+            themeMode = when (getMeta("theme")) {
+                "light" -> ThemeMode.LIGHT
+                "dark" -> ThemeMode.DARK
+                else -> ThemeMode.SYSTEM
+            }
         )
     }
 
@@ -499,6 +507,14 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 1) 
         root.put("version", 2)
         root.put("userName", snap.userName)
         root.put("hideBalanceDefault", snap.hideBalanceDefault)
+        root.put("language", if (snap.language == AppLanguage.EN) "en" else "id")
+        root.put(
+            "theme", when (snap.themeMode) {
+                ThemeMode.LIGHT -> "light"
+                ThemeMode.DARK -> "dark"
+                ThemeMode.SYSTEM -> "system"
+            }
+        )
         root.put("wallets", JSONArray().apply {
             for (w in snap.wallets) put(JSONObject().apply {
                 put("id", w.id); put("name", w.name); put("icon", w.icon)
@@ -636,6 +652,10 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 1) 
         if (version < 1L || version > 2L) invalid("versi backup $version tidak didukung")
         val userName = optString(root, "userName", "backup", "", 100)
         val hideBalanceDefault = optBool(root, "hideBalanceDefault", "backup")
+        val language = optString(root, "language", "backup", "id", 8)
+        if (language !in listOf("id", "en")) invalid("bahasa backup tidak dikenal")
+        val theme = optString(root, "theme", "backup", "system", 8)
+        if (theme !in listOf("light", "dark", "system")) invalid("tema backup tidak dikenal")
 
         // ---- wallets ----
         val walletsJson = reqArray(root, "wallets")
@@ -870,6 +890,8 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 1) 
             putMeta("user_name", userName)
             putMeta("hide_balance_default", if (hideBalanceDefault) "1" else "0")
             putMeta("onboarded", "1")
+            putMeta("language", language)
+            putMeta("theme", theme)
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()

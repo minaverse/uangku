@@ -486,6 +486,33 @@ object AppIcons {
         moveTo(3f, 13f); horizontalLineTo(9f); lineTo(10.5f, 15.5f)
         horizontalLineTo(13.5f); lineTo(15f, 13f); horizontalLineTo(21f)
     }
+    val Globe = strokeIcon("globe") {
+        circle(12f, 12f, 9f)
+        moveTo(3f, 12f); horizontalLineTo(21f)
+        moveTo(12f, 3f)
+        curveTo(15f, 6f, 15f, 18f, 12f, 21f)
+        curveTo(9f, 18f, 9f, 6f, 12f, 3f)
+    }
+    val Sun = strokeIcon("sun") {
+        circle(12f, 12f, 4f)
+        moveTo(12f, 2f); verticalLineTo(4.5f)
+        moveTo(12f, 19.5f); verticalLineTo(22f)
+        moveTo(2f, 12f); horizontalLineTo(4.5f)
+        moveTo(19.5f, 12f); horizontalLineTo(22f)
+        moveTo(4.9f, 4.9f); lineTo(6.7f, 6.7f)
+        moveTo(17.3f, 17.3f); lineTo(19.1f, 19.1f)
+        moveTo(19.1f, 4.9f); lineTo(17.3f, 6.7f)
+        moveTo(6.7f, 17.3f); lineTo(4.9f, 19.1f)
+    }
+    val Moon = strokeIcon("moon") {
+        moveTo(20f, 14.5f)
+        curveTo(18.5f, 18f, 15.5f, 20.5f, 12f, 20.5f)
+        curveTo(7.3f, 20.5f, 3.5f, 16.7f, 3.5f, 12f)
+        curveTo(3.5f, 7.3f, 7.3f, 3.5f, 12f, 3.5f)
+        curveTo(11f, 6f, 11.5f, 9f, 13.5f, 11f)
+        curveTo(15.5f, 13f, 18f, 13.8f, 20f, 14.5f)
+        close()
+    }
 }
 
 /** Vector icon for a default category name; null for custom categories (emoji fallback). */

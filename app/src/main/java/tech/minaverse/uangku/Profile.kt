@@ -3,6 +3,7 @@ package tech.minaverse.uangku
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -55,16 +56,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun ProfileScreen(controller: Controller) {
+fun ProfileScreen(
+    controller: Controller,
+    onOpenReport: () -> Unit,
+    onOpenCategories: () -> Unit
+) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
     val snap = controller.snap
     val context = LocalContext.current
     var name by remember(snap.userName) { mutableStateOf(snap.userName) }
     var message by remember { mutableStateOf<String?>(null) }
     var pinDialog by remember { mutableStateOf<String?>(null) } // "set" | "change" | "remove"
-    var newCategoryType by remember { mutableStateOf<TxType?>(null) }
     var confirmWipe by remember { mutableStateOf(false) }
     var pendingBackup by remember { mutableStateOf<String?>(null) }
     var editRule by remember { mutableStateOf<RecurringRule?>(null) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
+    var showThemeDialog by remember { mutableStateOf(false) }
 
     val backupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -75,9 +83,9 @@ fun ProfileScreen(controller: Controller) {
                 context.contentResolver.openOutputStream(uri)?.use { out ->
                     out.write(json.toByteArray(Charsets.UTF_8))
                 }
-                message = "Backup tersimpan."
+                message = s.backupSaved
             } catch (_: Exception) {
-                message = "Backup gagal disimpan."
+                message = s.backupSaveFailed
             }
         }
         pendingBackup = null
@@ -89,13 +97,13 @@ fun ProfileScreen(controller: Controller) {
             try {
                 val text = context.contentResolver.openInputStream(uri)
                     ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                    ?: throw IllegalStateException("File kosong")
+                    ?: throw IllegalStateException(s.emptyFile)
                 controller.store.importJson(text)
                 controller.reload()
-                message = "Backup berhasil dipulihkan."
+                message = s.backupRestored
             } catch (e: Exception) {
-                message = "Gagal memulihkan backup: ${e.message ?: "file tidak valid"}. " +
-                    "Data kamu saat ini tidak berubah."
+                message = "${s.backupRestoreFailed(e.message ?: s.emptyFile)}. " +
+                    s.dataUnchanged
             }
         }
     }
@@ -106,7 +114,7 @@ fun ProfileScreen(controller: Controller) {
     ) {
         item { Spacer(Modifier.height(6.dp)) }
         item {
-            Text("Profil", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = InkColor)
+            Text(s.profileTitle, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
         }
         item {
             Box(
@@ -141,7 +149,7 @@ fun ProfileScreen(controller: Controller) {
                                 )
                                 Spacer(Modifier.width(5.dp))
                                 Text(
-                                    "Data tersimpan lokal di HP ini",
+                                    s.dataStoredLocally,
                                     color = Color.White.copy(alpha = 0.88f), fontSize = 12.sp
                                 )
                             }
@@ -149,9 +157,9 @@ fun ProfileScreen(controller: Controller) {
                     }
                     Spacer(Modifier.height(18.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ProfileStat("${snap.wallets.size}", "Dompet", Modifier.weight(1f))
-                        ProfileStat("${snap.transactions.size}", "Transaksi", Modifier.weight(1f))
-                        ProfileStat("${snap.recurringRules.size}", "Berulang", Modifier.weight(1f))
+                        ProfileStat("${snap.wallets.size}", s.walletsLabel, Modifier.weight(1f))
+                        ProfileStat("${snap.transactions.size}", s.transactions, Modifier.weight(1f))
+                        ProfileStat("${snap.recurringRules.size}", s.recurringLabel, Modifier.weight(1f))
                     }
                 }
             }
@@ -162,19 +170,19 @@ fun ProfileScreen(controller: Controller) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(LavenderSurface)
+                        .background(p.lavender)
                         .padding(horizontal = 16.dp, vertical = 14.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = AppIcons.Info, contentDescription = null,
-                            tint = PrimaryIndigo, modifier = Modifier.size(18.dp)
+                            tint = p.primary, modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(10.dp))
-                        Text(message!!, color = InkColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text(message!!, color = p.textPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
                         Icon(
-                            imageVector = AppIcons.Close, contentDescription = "Tutup",
-                            tint = MutedColor,
+                            imageVector = AppIcons.Close, contentDescription = s.close,
+                            tint = p.textSecondary,
                             modifier = Modifier
                                 .clickable { message = null }
                                 .padding(4.dp)
@@ -186,49 +194,108 @@ fun ProfileScreen(controller: Controller) {
         }
         item {
             AppCard {
-                SectionTitle("Nama Pengguna")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenReport() }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SoftIconCircle(AppIcons.Chart, p.lavender, size = 48, tint = p.primary)
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            s.reportTitle, fontWeight = FontWeight.ExtraBold,
+                            color = p.textPrimary, fontSize = 15.sp
+                        )
+                        Text(
+                            s.reportMenuSubtitle,
+                            color = p.textSecondary, fontSize = 12.sp
+                        )
+                    }
+                    Icon(
+                        imageVector = AppIcons.ChevronRight, contentDescription = null,
+                        tint = p.textSecondary, modifier = Modifier.size(20.dp)
+                    )
+                }
+                HorizontalDivider(
+                    color = p.border.copy(alpha = 0.7f),
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenCategories() }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SoftIconCircle(AppIcons.Tag, p.lavender, size = 48, tint = p.primary)
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            s.manageCategories, fontWeight = FontWeight.ExtraBold,
+                            color = p.textPrimary, fontSize = 15.sp
+                        )
+                        Text(
+                            s.categoriesSummary(
+                                snap.categories.size,
+                                snap.categories.count { it.hidden }
+                            ),
+                            color = p.textSecondary, fontSize = 12.sp
+                        )
+                    }
+                    Icon(
+                        imageVector = AppIcons.ChevronRight, contentDescription = null,
+                        tint = p.textSecondary, modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+        item {
+            AppCard {
+                SectionTitle(s.userNameSection)
                 Spacer(Modifier.height(12.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Box(modifier = Modifier.weight(1f)) {
-                        AppTextField(name, { name = it }, "Nama")
+                        AppTextField(name, { name = it }, s.nameLabel)
                     }
                     Button(
                         onClick = {
                             if (name.isNotBlank()) {
                                 controller.store.setMeta("user_name", name.trim())
                                 controller.reload()
-                                message = "Nama tersimpan."
+                                message = s.nameSaved
                             }
                         },
                         modifier = Modifier.height(54.dp),
                         shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
-                    ) { Text("Simpan", fontWeight = FontWeight.Bold) }
+                        colors = ButtonDefaults.buttonColors(containerColor = p.primary)
+                    ) { Text(s.save, fontWeight = FontWeight.Bold) }
                 }
             }
         }
         item {
             AppCard {
-                SectionTitle("Transaksi Berulang")
+                SectionTitle(s.recurringTransactions)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Transaksi yang otomatis tercatat setiap bulan. Ketuk untuk mengubah atau menghentikannya.",
-                    color = MutedColor, fontSize = 12.sp
+                    s.recurringSectionHint,
+                    color = p.textSecondary, fontSize = 12.sp
                 )
                 Spacer(Modifier.height(10.dp))
                 if (snap.recurringRules.isEmpty()) {
                     EmptyState(
-                        AppIcons.Repeat, "Belum ada transaksi berulang",
-                        "Centang \"berulang setiap bulan\" saat mencatat gaji atau langganan."
+                        AppIcons.Repeat, s.noRecurring,
+                        s.noRecurringHint
                     )
                 } else {
                     snap.recurringRules.forEachIndexed { index, rule ->
                         RecurringRuleRow(snap, rule) { editRule = rule }
                         if (index < snap.recurringRules.lastIndex) {
-                            HorizontalDivider(color = BorderColor.copy(alpha = 0.7f))
+                            HorizontalDivider(color = p.border.copy(alpha = 0.7f))
                         }
                     }
                 }
@@ -236,81 +303,74 @@ fun ProfileScreen(controller: Controller) {
         }
         item {
             AppCard {
-                SectionTitle("Privasi & Keamanan")
+                SettingMenuRow(
+                    icon = AppIcons.Globe,
+                    title = s.languageSetting,
+                    subtitle = if (snap.language == AppLanguage.EN) "English" else "Indonesia"
+                ) { showLanguageDialog = true }
+                HorizontalDivider(
+                    color = p.border.copy(alpha = 0.7f),
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+                SettingMenuRow(
+                    icon = if (p.isDark) AppIcons.Moon else AppIcons.Sun,
+                    title = s.appearanceSetting,
+                    subtitle = when (snap.themeMode) {
+                        ThemeMode.LIGHT -> s.themeLight
+                        ThemeMode.DARK -> s.themeDark
+                        ThemeMode.SYSTEM -> s.themeSystem
+                    }
+                ) { showThemeDialog = true }
+            }
+        }
+        item {
+            AppCard {
+                SectionTitle(s.privacySecurity)
                 Spacer(Modifier.height(8.dp))
                 SettingSwitchRow(
-                    icon = AppIcons.EyeOff, iconBg = LavenderSurface,
-                    title = "Sembunyikan saldo",
-                    subtitle = "Saldo disembunyikan setiap aplikasi dibuka.",
+                    icon = AppIcons.EyeOff, iconBg = p.lavender,
+                    title = s.hideBalanceSetting,
+                    subtitle = s.hideBalanceSettingHint,
                     checked = snap.hideBalanceDefault
                 ) { checked ->
                     controller.store.setMeta("hide_balance_default", if (checked) "1" else "0")
                     controller.reload()
                 }
-                HorizontalDivider(color = BorderColor.copy(alpha = 0.7f))
+                HorizontalDivider(color = p.border.copy(alpha = 0.7f))
                 SettingSwitchRow(
-                    icon = AppIcons.Lock, iconBg = WarningSoft, iconTint = WarningOrange,
-                    title = "Kunci PIN",
+                    icon = AppIcons.Lock, iconBg = p.warningSoft, iconTint = p.warning,
+                    title = s.pinLock,
                     subtitle = if (snap.pinHash == null)
-                        "Minta PIN 4 digit saat aplikasi dibuka." else "PIN aktif.",
+                        s.pinLockHint else s.pinActive,
                     checked = snap.pinHash != null
                 ) { checked ->
                     pinDialog = if (checked) "set" else "remove"
                 }
                 if (snap.pinHash != null) {
                     TextButton(onClick = { pinDialog = "change" }) {
-                        Text("Ubah PIN", color = PrimaryIndigo, fontWeight = FontWeight.Bold)
+                        Text(s.changePin, color = p.primary, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
         item {
             AppCard {
-                SectionTitle("Kelola Kategori")
+                SectionTitle(s.backupData)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Kategori tersembunyi tidak muncul saat mencatat transaksi.",
-                    color = MutedColor, fontSize = 12.sp
-                )
-                Spacer(Modifier.height(14.dp))
-                Text("Pengeluaran", fontWeight = FontWeight.Bold, color = InkColor)
-                for (category in snap.categories.filter { it.type == TxType.EXPENSE }) {
-                    CategoryManageRow(controller, category)
-                }
-                TextButton(onClick = { newCategoryType = TxType.EXPENSE }) {
-                    Text("+ Kategori Pengeluaran", color = PrimaryIndigo, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.height(8.dp))
-                Text("Pemasukan", fontWeight = FontWeight.Bold, color = InkColor)
-                for (category in snap.categories.filter { it.type == TxType.INCOME }) {
-                    CategoryManageRow(controller, category)
-                }
-                TextButton(onClick = { newCategoryType = TxType.INCOME }) {
-                    Text("+ Kategori Pemasukan", color = PrimaryIndigo, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-        item {
-            AppCard {
-                SectionTitle("Backup Data")
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Simpan salinan data sebagai file JSON, atau pulihkan dari file backup UangKu. " +
-                        "Backup mencakup dompet, transaksi, budget, dan transaksi berulang. " +
-                        "Memulihkan backup akan mengganti semua data saat ini; file yang rusak " +
-                        "akan ditolak tanpa mengubah data kamu.",
-                    color = MutedColor, fontSize = 12.sp
+                    s.backupDescription,
+                    color = p.textSecondary, fontSize = 12.sp
                 )
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(modifier = Modifier.weight(1f)) {
-                        GradientButton("Ekspor", icon = AppIcons.Download, onClick = {
+                        GradientButton(s.export, icon = AppIcons.Download, onClick = {
                             pendingBackup = controller.store.exportJson()
                             backupLauncher.launch("uangku-backup.json")
                         })
                     }
                     SoftButton(
-                        "Impor",
+                        s.`import`,
                         icon = AppIcons.Upload,
                         onClick = {
                             importLauncher.launch(
@@ -325,14 +385,13 @@ fun ProfileScreen(controller: Controller) {
         item {
             AppCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SoftIconCircle(AppIcons.Heart, LavenderSurface, size = 48)
+                    SoftIconCircle(AppIcons.Heart, p.lavender, size = 48, tint = p.primary)
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text("Tentang UangKu", fontWeight = FontWeight.Bold, color = InkColor)
+                        Text(s.aboutUangKu, fontWeight = FontWeight.Bold, color = p.textPrimary)
                         Text(
-                            "v0.2.1 — pencatat keuangan pribadi yang full offline, tanpa login. " +
-                                "Semua data tersimpan di perangkat ini saja.",
-                            color = MutedColor, fontSize = 12.sp
+                            s.aboutDescription,
+                            color = p.textSecondary, fontSize = 12.sp
                         )
                     }
                 }
@@ -344,21 +403,92 @@ fun ProfileScreen(controller: Controller) {
                     .fillMaxWidth()
                     .height(54.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(ExpenseSoft)
+                    .background(p.dangerSoft)
                     .clickable { confirmWipe = true },
                 contentAlignment = Alignment.Center
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = AppIcons.Trash, contentDescription = null,
-                        tint = ExpenseRed, modifier = Modifier.size(18.dp)
+                        tint = p.danger, modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("Hapus Semua Data", color = ExpenseRed, fontWeight = FontWeight.Bold)
+                    Text(s.deleteAllData, color = p.danger, fontWeight = FontWeight.Bold)
                 }
             }
         }
         item { Spacer(Modifier.height(4.dp)) }
+    }
+
+    if (showLanguageDialog) {
+        AlertDialog(
+            onDismissRequest = { showLanguageDialog = false },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = p.surface,
+            title = {
+                Text(
+                    s.languageSetting, fontWeight = FontWeight.Bold,
+                    color = p.textPrimary
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SettingOptionRow("Indonesia", snap.language == AppLanguage.ID) {
+                        controller.store.setMeta("language", "id")
+                        controller.reload()
+                        showLanguageDialog = false
+                    }
+                    SettingOptionRow("English", snap.language == AppLanguage.EN) {
+                        controller.store.setMeta("language", "en")
+                        controller.reload()
+                        showLanguageDialog = false
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLanguageDialog = false }) {
+                    Text(s.cancel, color = p.primary)
+                }
+            }
+        )
+    }
+
+    if (showThemeDialog) {
+        AlertDialog(
+            onDismissRequest = { showThemeDialog = false },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = p.surface,
+            title = {
+                Text(
+                    s.appearanceSetting, fontWeight = FontWeight.Bold,
+                    color = p.textPrimary
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SettingOptionRow(s.themeLight, snap.themeMode == ThemeMode.LIGHT) {
+                        controller.store.setMeta("theme", "light")
+                        controller.reload()
+                        showThemeDialog = false
+                    }
+                    SettingOptionRow(s.themeDark, snap.themeMode == ThemeMode.DARK) {
+                        controller.store.setMeta("theme", "dark")
+                        controller.reload()
+                        showThemeDialog = false
+                    }
+                    SettingOptionRow(s.themeSystem, snap.themeMode == ThemeMode.SYSTEM) {
+                        controller.store.setMeta("theme", "system")
+                        controller.reload()
+                        showThemeDialog = false
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showThemeDialog = false }) {
+                    Text(s.cancel, color = p.primary)
+                }
+            }
+        )
     }
 
     editRule?.let { rule ->
@@ -373,15 +503,6 @@ fun ProfileScreen(controller: Controller) {
         )
     }
 
-    newCategoryType?.let { type ->
-        NewCategoryDialog(
-            controller = controller,
-            type = type,
-            onDismiss = { newCategoryType = null },
-            onCreated = { newCategoryType = null }
-        )
-    }
-
     pinDialog?.let { mode ->
         PinDialog(
             mode = mode,
@@ -392,9 +513,9 @@ fun ProfileScreen(controller: Controller) {
                 controller.reload()
                 pinDialog = null
                 message = when (mode) {
-                    "remove" -> "Kunci PIN dimatikan."
-                    "change" -> "PIN berhasil diubah."
-                    else -> "Kunci PIN aktif."
+                    "remove" -> s.pinLockDisabled
+                    "change" -> s.pinChanged
+                    else -> s.pinLockEnabled
                 }
             }
         )
@@ -404,12 +525,17 @@ fun ProfileScreen(controller: Controller) {
         AlertDialog(
             onDismissRequest = { confirmWipe = false },
             shape = RoundedCornerShape(24.dp),
-            containerColor = Color.White,
-            title = { Text("Hapus semua data?", fontWeight = FontWeight.Bold) },
+            containerColor = p.surface,
+            title = {
+                Text(
+                    s.deleteAllDataConfirmTitle, fontWeight = FontWeight.Bold,
+                    color = p.textPrimary
+                )
+            },
             text = {
                 Text(
-                    "Semua dompet, transaksi, budget, dan pengaturan akan dihapus permanen dari HP ini. " +
-                        "Ekspor backup dulu kalau masih dibutuhkan."
+                    s.deleteAllDataConfirmBody,
+                    color = p.textSecondary
                 )
             },
             confirmButton = {
@@ -420,18 +546,102 @@ fun ProfileScreen(controller: Controller) {
                         confirmWipe = false
                     },
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ExpenseRed)
-                ) { Text("Ya, hapus semua") }
+                    colors = ButtonDefaults.buttonColors(containerColor = p.danger)
+                ) { Text(s.yesDeleteAll) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmWipe = false }) { Text("Batal") }
+                TextButton(onClick = { confirmWipe = false }) {
+                    Text(s.cancel, color = p.primary)
+                }
             }
         )
     }
 }
 
 @Composable
+fun CategoryManageScreen(controller: Controller, onClose: () -> Unit) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    val snap = controller.snap
+    var newCategoryType by remember { mutableStateOf<TxType?>(null) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        item { Spacer(Modifier.height(6.dp)) }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(p.surface)
+                        .border(1.dp, p.border, CircleShape)
+                        .clickable { onClose() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = AppIcons.ChevronLeft, contentDescription = s.back,
+                        tint = p.textPrimary, modifier = Modifier.size(21.dp)
+                    )
+                }
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text(
+                        s.manageCategories, fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold, color = p.textPrimary
+                    )
+                    Text(
+                        s.hiddenCategoryNote,
+                        color = p.textSecondary, fontSize = 12.sp
+                    )
+                }
+            }
+        }
+        item {
+            AppCard {
+                Text(s.expense, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                Spacer(Modifier.height(6.dp))
+                for (category in snap.categories.filter { it.type == TxType.EXPENSE }) {
+                    CategoryManageRow(controller, category)
+                }
+                TextButton(onClick = { newCategoryType = TxType.EXPENSE }) {
+                    Text(s.expenseCategoryPlus, color = p.primary, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        item {
+            AppCard {
+                Text(s.income, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                Spacer(Modifier.height(6.dp))
+                for (category in snap.categories.filter { it.type == TxType.INCOME }) {
+                    CategoryManageRow(controller, category)
+                }
+                TextButton(onClick = { newCategoryType = TxType.INCOME }) {
+                    Text(s.incomeCategoryPlus, color = p.primary, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        item { Spacer(Modifier.height(4.dp)) }
+    }
+
+    newCategoryType?.let { type ->
+        NewCategoryDialog(
+            controller = controller,
+            type = type,
+            onDismiss = { newCategoryType = null },
+            onCreated = { newCategoryType = null }
+        )
+    }
+}
+
+@Composable
 private fun ProfileStat(value: String, label: String, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
@@ -447,32 +657,93 @@ private fun ProfileStat(value: String, label: String, modifier: Modifier = Modif
 }
 
 @Composable
+private fun SettingMenuRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    val p = LocalPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SoftIconCircle(icon, p.lavender, size = 48, tint = p.primary)
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title, fontWeight = FontWeight.ExtraBold,
+                color = p.textPrimary, fontSize = 15.sp
+            )
+            Text(
+                subtitle,
+                color = p.textSecondary, fontSize = 12.sp
+            )
+        }
+        Icon(
+            imageVector = AppIcons.ChevronRight, contentDescription = null,
+            tint = p.textSecondary, modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun SettingOptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) p.lavender else Color.Transparent)
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            label, modifier = Modifier.weight(1f),
+            color = p.textPrimary,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
+        )
+        if (selected) {
+            Icon(
+                imageVector = AppIcons.Check, contentDescription = null,
+                tint = p.primary, modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
 private fun SettingSwitchRow(
     icon: ImageVector,
     iconBg: Color,
-    iconTint: Color = PrimaryIndigo,
+    iconTint: Color? = null,
     title: String,
     subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val p = LocalPalette.current
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SoftIconCircle(icon, iconBg, size = 44, tint = iconTint)
+        SoftIconCircle(icon, iconBg, size = 44, tint = iconTint ?: p.primary)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold, color = InkColor)
-            Text(subtitle, color = MutedColor, fontSize = 12.sp)
+            Text(title, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+            Text(subtitle, color = p.textSecondary, fontSize = 12.sp)
         }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
-                checkedTrackColor = PrimaryIndigo,
-                uncheckedTrackColor = LavenderDeep,
+                checkedTrackColor = p.primary,
+                uncheckedTrackColor = p.lavenderDeep,
                 uncheckedBorderColor = Color.Transparent
             )
         )
@@ -481,9 +752,13 @@ private fun SettingSwitchRow(
 
 @Composable
 private fun RecurringRuleRow(snap: Snapshot, rule: RecurringRule, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
     val category = snap.category(rule.categoryId)
     val wallet = snap.wallet(rule.walletId)
-    val title = rule.description.ifBlank { category?.name ?: "Transaksi berulang" }
+    val title = rule.description.ifBlank {
+        category?.let { s.categoryName(it.name) } ?: s.recurringTransactions
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -495,18 +770,18 @@ private fun RecurringRuleRow(snap: Snapshot, rule: RecurringRule, onClick: () ->
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                title, fontWeight = FontWeight.SemiBold, color = InkColor,
+                title, fontWeight = FontWeight.SemiBold, color = p.textPrimary,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = AppIcons.Repeat, contentDescription = null,
-                    tint = MutedColor, modifier = Modifier.size(13.dp)
+                    tint = p.textSecondary, modifier = Modifier.size(13.dp)
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    "Setiap tanggal ${rule.dayOfMonth} · ${wallet?.name ?: "-"}",
-                    color = MutedColor, fontSize = 12.sp, maxLines = 1
+                    s.recurringRowSubtitle(rule.dayOfMonth, wallet?.name ?: "-"),
+                    color = p.textSecondary, fontSize = 12.sp, maxLines = 1
                 )
             }
         }
@@ -514,15 +789,15 @@ private fun RecurringRuleRow(snap: Snapshot, rule: RecurringRule, onClick: () ->
             Text(
                 (if (rule.type == TxType.INCOME) "+" else "-") + formatRupiah(rule.amount),
                 fontWeight = FontWeight.Bold,
-                color = if (rule.type == TxType.INCOME) IncomeGreen else InkColor,
+                color = if (rule.type == TxType.INCOME) p.success else p.textPrimary,
                 fontSize = 14.sp
             )
-            Text("per bulan", color = MutedColor, fontSize = 11.sp)
+            Text(s.perMonth, color = p.textSecondary, fontSize = 11.sp)
         }
         Spacer(Modifier.width(4.dp))
         Icon(
             imageVector = AppIcons.ChevronRight, contentDescription = null,
-            tint = FaintColor, modifier = Modifier.size(20.dp)
+            tint = p.textMuted, modifier = Modifier.size(20.dp)
         )
     }
 }
@@ -534,6 +809,8 @@ private fun RecurringRuleDialog(
     onDismiss: () -> Unit,
     onDone: (String) -> Unit
 ) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
     val snap = controller.snap
     var type by remember(rule.id) { mutableStateOf(rule.type) }
     var digits by remember(rule.id) { mutableStateOf(rule.amount.toString()) }
@@ -547,8 +824,13 @@ private fun RecurringRuleDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(24.dp),
-        containerColor = Color.White,
-        title = { Text("Edit Transaksi Berulang", fontWeight = FontWeight.Bold) },
+        containerColor = p.surface,
+        title = {
+            Text(
+                s.editRecurring, fontWeight = FontWeight.Bold,
+                color = p.textPrimary
+            )
+        },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -558,35 +840,35 @@ private fun RecurringRuleDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(50))
-                        .background(LavenderSurface)
+                        .background(p.lavender)
                         .padding(5.dp)
                 ) {
-                    RuleTypeToggle("Pengeluaran", type == TxType.EXPENSE, ExpenseRed, Modifier.weight(1f)) {
+                    RuleTypeToggle(s.expense, type == TxType.EXPENSE, p.danger, Modifier.weight(1f)) {
                         type = TxType.EXPENSE
                         categoryId = null
                     }
-                    RuleTypeToggle("Pemasukan", type == TxType.INCOME, IncomeGreen, Modifier.weight(1f)) {
+                    RuleTypeToggle(s.income, type == TxType.INCOME, p.success, Modifier.weight(1f)) {
                         type = TxType.INCOME
                         categoryId = null
                     }
                 }
-                AmountField(digits, { digits = it }, "Jumlah per bulan")
-                AppTextField(description, { description = it }, "Deskripsi (opsional)")
-                Text("Kategori", fontWeight = FontWeight.SemiBold, color = InkColor, fontSize = 14.sp)
+                AmountField(digits, { digits = it }, s.amountPerMonth)
+                AppTextField(description, { description = it }, s.descriptionOptional)
+                Text(s.category, fontWeight = FontWeight.SemiBold, color = p.textPrimary, fontSize = 14.sp)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     for (category in snap.categories.filter { it.type == type && !it.hidden }) {
                         ChoiceChip(
-                            category.name,
+                            s.categoryName(category.name),
                             categoryId == category.id,
                             icon = categoryVectorIcon(category.name)
                                 ?: emojiVectorIcon(category.icon)
                         ) { categoryId = category.id }
                     }
                 }
-                Text("Dompet", fontWeight = FontWeight.SemiBold, color = InkColor, fontSize = 14.sp)
+                Text(s.wallet, fontWeight = FontWeight.SemiBold, color = p.textPrimary, fontSize = 14.sp)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -603,7 +885,7 @@ private fun RecurringRuleDialog(
                 OutlinedTextField(
                     value = dayText,
                     onValueChange = { dayText = it.filter { ch -> ch.isDigit() }.take(2) },
-                    label = { Text("Tanggal setiap bulan (1-31)") },
+                    label = { Text(s.dayOfMonthLabel) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
@@ -611,42 +893,43 @@ private fun RecurringRuleDialog(
                     colors = appFieldColors()
                 )
                 Text(
-                    "Perubahan berlaku untuk bulan berikutnya. Transaksi yang sudah tercatat tidak berubah.",
-                    color = MutedColor, fontSize = 12.sp
+                    s.recurringEditNote,
+                    color = p.textSecondary, fontSize = 12.sp
                 )
-                if (error != null) Text(error!!, color = ExpenseRed, fontSize = 13.sp)
-                HorizontalDivider(color = BorderColor.copy(alpha = 0.7f))
+                if (error != null) Text(error!!, color = p.danger, fontSize = 13.sp)
+                HorizontalDivider(color = p.border.copy(alpha = 0.7f))
                 if (!confirmDelete) {
                     TextButton(onClick = { confirmDelete = true }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = AppIcons.Stop, contentDescription = null,
-                                tint = ExpenseRed, modifier = Modifier.size(17.dp)
+                                tint = p.danger, modifier = Modifier.size(17.dp)
                             )
                             Spacer(Modifier.width(7.dp))
                             Text(
-                                "Hentikan transaksi berulang ini",
-                                color = ExpenseRed, fontWeight = FontWeight.Bold
+                                s.stopRecurring,
+                                color = p.danger, fontWeight = FontWeight.Bold
                             )
                         }
                     }
                 } else {
                     Text(
-                        "Hentikan? Transaksi yang sudah tercatat tetap tersimpan, " +
-                            "tapi tidak akan tercatat lagi bulan depan.",
-                        fontSize = 13.sp, color = InkColor
+                        s.stopRecurringConfirm,
+                        fontSize = 13.sp, color = p.textPrimary
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { confirmDelete = false }) { Text("Batal") }
+                        OutlinedButton(onClick = { confirmDelete = false }) {
+                            Text(s.cancel, color = p.primary)
+                        }
                         Button(
                             onClick = {
                                 controller.store.deleteRecurringRule(rule.id)
                                 controller.reload()
-                                onDone("Transaksi berulang dihentikan.")
+                                onDone(s.recurringStopped)
                             },
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = ExpenseRed)
-                        ) { Text("Ya, hentikan") }
+                            colors = ButtonDefaults.buttonColors(containerColor = p.danger)
+                        ) { Text(s.yesStop) }
                     }
                 }
             }
@@ -657,11 +940,11 @@ private fun RecurringRuleDialog(
                     val amount = parseAmount(digits) ?: 0L
                     val day = dayText.toIntOrNull()
                     when {
-                        amount <= 0L -> error = "Isi jumlahnya dulu ya."
-                        categoryId == null -> error = "Pilih kategorinya dulu ya."
-                        snap.wallet(walletId) == null -> error = "Pilih dompetnya dulu ya."
+                        amount <= 0L -> error = s.fillAmountFirst
+                        categoryId == null -> error = s.chooseCategoryFirst
+                        snap.wallet(walletId) == null -> error = s.chooseWalletFirst
                         day == null || day < 1 || day > 31 ->
-                            error = "Tanggal harus antara 1 sampai 31."
+                            error = s.dayRangeError
                         else -> {
                             controller.store.updateRecurringRule(
                                 id = rule.id, type = type, amount = amount,
@@ -669,15 +952,17 @@ private fun RecurringRuleDialog(
                                 description = description.trim(), dayOfMonth = day
                             )
                             controller.reload()
-                            onDone("Transaksi berulang diperbarui.")
+                            onDone(s.recurringUpdated)
                         }
                     }
                 },
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
-            ) { Text("Simpan") }
+                colors = ButtonDefaults.buttonColors(containerColor = p.primary)
+            ) { Text(s.save) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(s.cancel, color = p.primary) }
+        }
     )
 }
 
@@ -685,6 +970,7 @@ private fun RecurringRuleDialog(
 private fun RuleTypeToggle(
     label: String, selected: Boolean, color: Color, modifier: Modifier, onClick: () -> Unit
 ) {
+    val p = LocalPalette.current
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
@@ -695,13 +981,15 @@ private fun RuleTypeToggle(
     ) {
         Text(
             label, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-            color = if (selected) Color.White else MutedColor
+            color = if (selected) Color.White else p.textSecondary
         )
     }
 }
 
 @Composable
 private fun CategoryManageRow(controller: Controller, category: Category) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -709,14 +997,14 @@ private fun CategoryManageRow(controller: Controller, category: Category) {
         CategoryIcon(category.icon, category.id, size = 38, categoryName = category.name)
         Spacer(Modifier.width(10.dp))
         Text(
-            category.name, modifier = Modifier.weight(1f),
-            color = if (category.hidden) MutedColor else InkColor,
+            s.categoryName(category.name), modifier = Modifier.weight(1f),
+            color = if (category.hidden) p.textSecondary else p.textPrimary,
             fontWeight = FontWeight.SemiBold
         )
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(if (category.hidden) LavenderSurface else Color(0xFFF1F3FA))
+                .background(if (category.hidden) p.lavender else p.surfaceVariant)
                 .clickable {
                     controller.store.setCategoryHidden(category.id, !category.hidden)
                     controller.reload()
@@ -727,14 +1015,14 @@ private fun CategoryManageRow(controller: Controller, category: Category) {
                 Icon(
                     imageVector = if (category.hidden) AppIcons.Eye else AppIcons.EyeOff,
                     contentDescription = null,
-                    tint = if (category.hidden) PrimaryIndigo else MutedColor,
+                    tint = if (category.hidden) p.primary else p.textSecondary,
                     modifier = Modifier.size(15.dp)
                 )
                 Spacer(Modifier.width(5.dp))
                 Text(
-                    if (category.hidden) "Tampilkan" else "Sembunyikan",
+                    if (category.hidden) s.show else s.hide,
                     fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                    color = if (category.hidden) PrimaryIndigo else MutedColor
+                    color = if (category.hidden) p.primary else p.textSecondary
                 )
             }
         }
@@ -748,6 +1036,8 @@ private fun PinDialog(
     onDismiss: () -> Unit,
     onDone: (String?) -> Unit
 ) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
     var currentPin by remember { mutableStateOf("") }
     var newPin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
@@ -758,27 +1048,28 @@ private fun PinDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(24.dp),
-        containerColor = Color.White,
+        containerColor = p.surface,
         title = {
             Text(
                 when (mode) {
-                    "remove" -> "Matikan Kunci PIN"
-                    "change" -> "Ubah PIN"
-                    else -> "Buat PIN"
+                    "remove" -> s.disablePinLock
+                    "change" -> s.changePin
+                    else -> s.createPin
                 },
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = p.textPrimary
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (needsCurrent) {
-                    PinField(currentPin, { currentPin = it }, "PIN saat ini")
+                    PinField(currentPin, { currentPin = it }, s.currentPin)
                 }
                 if (needsNew) {
-                    PinField(newPin, { newPin = it }, "PIN baru (4 digit)")
-                    PinField(confirmPin, { confirmPin = it }, "Ulangi PIN baru")
+                    PinField(newPin, { newPin = it }, s.newPin)
+                    PinField(confirmPin, { confirmPin = it }, s.repeatNewPin)
                 }
-                if (error != null) Text(error!!, color = ExpenseRed, fontSize = 13.sp)
+                if (error != null) Text(error!!, color = p.danger, fontSize = 13.sp)
             }
         },
         confirmButton = {
@@ -786,25 +1077,28 @@ private fun PinDialog(
                 onClick = {
                     when {
                         needsCurrent && hashPin(currentPin) != currentHash ->
-                            error = "PIN saat ini salah."
+                            error = s.currentPinWrong
                         needsNew && newPin.length != 4 ->
-                            error = "PIN baru harus 4 digit."
+                            error = s.pinMustBe4
                         needsNew && newPin != confirmPin ->
-                            error = "Ulangi PIN tidak sama."
+                            error = s.pinMismatch
                         mode == "remove" -> onDone(null)
                         else -> onDone(hashPin(newPin))
                     }
                 },
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
-            ) { Text("Simpan") }
+                colors = ButtonDefaults.buttonColors(containerColor = p.primary)
+            ) { Text(s.save) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(s.cancel, color = p.primary) }
+        }
     )
 }
 
 @Composable
 private fun PinField(value: String, onChange: (String) -> Unit, label: String) {
+    val p = LocalPalette.current
     OutlinedTextField(
         value = value,
         onValueChange = { onChange(it.filter { ch -> ch.isDigit() }.take(4)) },

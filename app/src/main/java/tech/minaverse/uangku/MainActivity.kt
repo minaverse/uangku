@@ -31,7 +31,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -68,6 +73,8 @@ sealed interface Overlay {
     data class AddTx(val initialType: TxType) : Overlay
     data object Transfer : Overlay
     data class EditTx(val txId: Long) : Overlay
+    data object Report : Overlay
+    data object Categories : Overlay
 }
 
 class MainActivity : ComponentActivity() {
@@ -76,6 +83,23 @@ class MainActivity : ComponentActivity() {
         val store = Store(applicationContext)
         store.generateRecurring()
         setContent {
+            val controller = remember { Controller(store) }
+            val snap = controller.snap
+            val dark = when (snap.themeMode) {
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+            }
+            val palette = if (dark) DarkPalette else LightPalette
+            val strings = stringsFor(snap.language)
+            val view = LocalView.current
+            SideEffect {
+                val window = (view.context as ComponentActivity).window
+                WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
             val baseTypography = Typography()
             MaterialTheme(
                 typography = Typography(
@@ -95,21 +119,32 @@ class MainActivity : ComponentActivity() {
                     labelMedium = baseTypography.labelMedium.copy(fontFamily = JakartaFontFamily),
                     labelSmall = baseTypography.labelSmall.copy(fontFamily = JakartaFontFamily)
                 ),
-                colorScheme = lightColorScheme(
-                    primary = PrimaryIndigo,
+                colorScheme = if (dark) darkColorScheme(
+                    primary = palette.primary,
+                    secondary = palette.violet,
+                    background = palette.bg,
+                    surface = palette.surface,
+                    onBackground = palette.textPrimary,
+                    onSurface = palette.textPrimary,
+                    outline = palette.border
+                ) else lightColorScheme(
+                    primary = palette.primary,
                     secondary = PrimaryBlue,
-                    background = BgColor,
-                    surface = Color.White,
-                    onBackground = InkColor,
-                    onSurface = InkColor,
-                    outline = BorderColor
+                    background = palette.bg,
+                    surface = palette.surface,
+                    onBackground = palette.textPrimary,
+                    onSurface = palette.textPrimary,
+                    outline = palette.border
                 )
             ) {
                 CompositionLocalProvider(
-                    LocalTextStyle provides TextStyle(fontFamily = JakartaFontFamily)
+                    LocalTextStyle provides TextStyle(fontFamily = JakartaFontFamily),
+                    LocalPalette provides palette,
+                    LocalStrings provides strings,
+                    LocalLanguage provides snap.language
                 ) {
-                    Surface(modifier = Modifier.fillMaxSize(), color = BgColor) {
-                        UangKuApp(remember { Controller(store) })
+                    Surface(modifier = Modifier.fillMaxSize(), color = palette.bg) {
+                        UangKuApp(controller)
                     }
                 }
             }
@@ -119,6 +154,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun UangKuApp(controller: Controller) {
+    val p = LocalPalette.current
     val snap = controller.snap
     var unlocked by remember { mutableStateOf(false) }
 
@@ -137,7 +173,7 @@ fun UangKuApp(controller: Controller) {
     BackHandler(enabled = overlay != Overlay.None) { overlay = Overlay.None }
 
     Scaffold(
-        containerColor = BgColor,
+        containerColor = p.bg,
         bottomBar = {
             if (overlay == Overlay.None) {
                 BottomBar(
@@ -160,6 +196,14 @@ fun UangKuApp(controller: Controller) {
                     controller = controller,
                     onClose = { overlay = Overlay.None }
                 )
+                is Overlay.Report -> ReportScreen(
+                    controller = controller,
+                    onClose = { overlay = Overlay.None }
+                )
+                is Overlay.Categories -> CategoryManageScreen(
+                    controller = controller,
+                    onClose = { overlay = Overlay.None }
+                )
                 is Overlay.EditTx -> EditTransactionScreen(
                     controller = controller,
                     txId = current.txId,
@@ -172,14 +216,19 @@ fun UangKuApp(controller: Controller) {
                         onTransfer = { overlay = Overlay.Transfer },
                         onOpenBudget = { tab = Tab.BUDGET },
                         onSeeAllTransactions = { tab = Tab.TRANSACTIONS },
-                        onEditTx = { overlay = Overlay.EditTx(it) }
+                        onEditTx = { overlay = Overlay.EditTx(it) },
+                        onOpenReport = { overlay = Overlay.Report }
                     )
                     Tab.TRANSACTIONS -> TransactionsScreen(
                         controller = controller,
                         onEditTx = { overlay = Overlay.EditTx(it) }
                     )
                     Tab.BUDGET -> BudgetScreen(controller)
-                    Tab.PROFILE -> ProfileScreen(controller)
+                    Tab.PROFILE -> ProfileScreen(
+                        controller = controller,
+                        onOpenReport = { overlay = Overlay.Report },
+                        onOpenCategories = { overlay = Overlay.Categories }
+                    )
                 }
             }
         }
@@ -188,6 +237,8 @@ fun UangKuApp(controller: Controller) {
 
 @Composable
 private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -195,10 +246,10 @@ private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
         Surface(
-            color = Color.White,
+            color = p.navBg,
             shape = RoundedCornerShape(30.dp),
             shadowElevation = 14.dp,
-            border = androidx.compose.foundation.BorderStroke(1.dp, BorderColor),
+            border = androidx.compose.foundation.BorderStroke(1.dp, p.border),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -208,8 +259,8 @@ private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceAround
             ) {
-                NavItem(AppIcons.Home, "Home", tab == Tab.HOME) { onTab(Tab.HOME) }
-                NavItem(AppIcons.List, "Transaksi", tab == Tab.TRANSACTIONS) { onTab(Tab.TRANSACTIONS) }
+                NavItem(AppIcons.Home, s.home, tab == Tab.HOME) { onTab(Tab.HOME) }
+                NavItem(AppIcons.List, s.transactions, tab == Tab.TRANSACTIONS) { onTab(Tab.TRANSACTIONS) }
                 Box(
                     modifier = Modifier
                         .size(58.dp)
@@ -220,12 +271,12 @@ private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit) {
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = AppIcons.Plus, contentDescription = "Tambah transaksi",
+                        imageVector = AppIcons.Plus, contentDescription = s.addTransaction,
                         tint = Color.White, modifier = Modifier.size(30.dp)
                     )
                 }
-                NavItem(AppIcons.Pie, "Budget", tab == Tab.BUDGET) { onTab(Tab.BUDGET) }
-                NavItem(AppIcons.User, "Profil", tab == Tab.PROFILE) { onTab(Tab.PROFILE) }
+                NavItem(AppIcons.Pie, s.budget, tab == Tab.BUDGET) { onTab(Tab.BUDGET) }
+                NavItem(AppIcons.User, s.profile, tab == Tab.PROFILE) { onTab(Tab.PROFILE) }
             }
         }
     }
@@ -233,22 +284,23 @@ private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit) {
 
 @Composable
 private fun NavItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(if (selected) LavenderSurface else Color.Transparent)
+            .background(if (selected) p.navActive else Color.Transparent)
             .clickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
             imageVector = icon, contentDescription = label,
-            tint = if (selected) PrimaryIndigo else MutedColor,
+            tint = if (selected) p.primary else p.textSecondary,
             modifier = Modifier.size(23.dp)
         )
         Text(
             label, fontSize = 11.sp,
-            color = if (selected) PrimaryIndigo else MutedColor,
+            color = if (selected) p.primary else p.textSecondary,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
         )
     }
@@ -256,8 +308,10 @@ private fun NavItem(icon: ImageVector, label: String, selected: Boolean, onClick
 
 @Composable
 private fun OnboardingScreen(controller: Controller) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
     var name by remember { mutableStateOf("") }
-    var walletName by remember { mutableStateOf("Dompet Utama") }
+    var walletName by remember(s) { mutableStateOf(s.defaultWalletName) }
     var walletIcon by remember { mutableStateOf("👛") }
     var initialDigits by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -299,53 +353,53 @@ private fun OnboardingScreen(controller: Controller) {
                 }
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    "Selamat datang di UangKu", fontSize = 26.sp,
+                    s.welcomeTitle, fontSize = 26.sp,
                     fontWeight = FontWeight.ExtraBold, color = Color.White
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Catat keuanganmu dengan tenang dan rapi, langsung dari HP ini.",
+                    s.welcomeSubtitle,
                     color = Color.White.copy(alpha = 0.88f), fontSize = 14.sp
                 )
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OnboardingChip(AppIcons.Lock, "Full offline")
-                    OnboardingChip(AppIcons.Ban, "Tanpa login")
-                    OnboardingChip(AppIcons.Smartphone, "Data di HP ini")
+                    OnboardingChip(AppIcons.Lock, s.fullOffline)
+                    OnboardingChip(AppIcons.Ban, s.noLogin)
+                    OnboardingChip(AppIcons.Smartphone, s.dataOnThisPhone)
                 }
             }
         }
         Spacer(Modifier.height(20.dp))
         AppCard {
-            Text("Kenalan dulu yuk", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = InkColor)
+            Text(s.getToKnow, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = p.textPrimary)
             Spacer(Modifier.height(4.dp))
             Text(
-                "Nama dan dompet pertamamu, setelah itu langsung bisa mencatat.",
-                color = MutedColor, fontSize = 13.sp
+                s.getToKnowSubtitle,
+                color = p.textSecondary, fontSize = 13.sp
             )
             Spacer(Modifier.height(16.dp))
-            AppTextField(name, { name = it }, "Nama kamu")
+            AppTextField(name, { name = it }, s.yourName)
             Spacer(Modifier.height(12.dp))
-            AppTextField(walletName, { walletName = it }, "Nama dompet pertama")
+            AppTextField(walletName, { walletName = it }, s.firstWalletName)
             Spacer(Modifier.height(14.dp))
-            Text("Ikon dompet", color = MutedColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(s.walletIcon, color = p.textSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             IconPicker(selected = walletIcon, choices = WalletIcons) { walletIcon = it }
             Spacer(Modifier.height(14.dp))
             AmountField(
                 digits = initialDigits, onDigitsChange = { initialDigits = it },
-                label = "Saldo awal (opsional, tidak dihitung pemasukan)"
+                label = s.initialBalanceOptional
             )
             if (error != null) {
                 Spacer(Modifier.height(10.dp))
-                Text(error!!, color = ExpenseRed, fontSize = 13.sp)
+                Text(error!!, color = p.danger, fontSize = 13.sp)
             }
         }
         Spacer(Modifier.height(20.dp))
-        GradientButton("Mulai Sekarang", onClick = {
+        GradientButton(s.startNow, onClick = {
             when {
-                name.isBlank() -> error = "Isi nama kamu dulu ya."
-                walletName.isBlank() -> error = "Nama dompet tidak boleh kosong."
+                name.isBlank() -> error = s.fillNameFirst
+                walletName.isBlank() -> error = s.walletNameEmpty
                 else -> {
                     controller.store.addWallet(
                         walletName.trim(), walletIcon, parseAmount(initialDigits) ?: 0L
@@ -358,8 +412,8 @@ private fun OnboardingScreen(controller: Controller) {
         })
         Spacer(Modifier.height(12.dp))
         Text(
-            "Semua data tersimpan di HP ini saja, tanpa internet.",
-            color = MutedColor, fontSize = 12.sp, textAlign = TextAlign.Center,
+            s.dataStoredOnlyHere,
+            color = p.textSecondary, fontSize = 12.sp, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
     }
@@ -386,6 +440,8 @@ private fun OnboardingChip(icon: ImageVector, text: String) {
 
 @Composable
 private fun PinLockScreen(expectedHash: String, userName: String, onUnlocked: () -> Unit) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     Column(
@@ -408,11 +464,11 @@ private fun PinLockScreen(expectedHash: String, userName: String, onUnlocked: ()
         }
         Spacer(Modifier.height(20.dp))
         Text(
-            if (userName.isNotBlank()) "Halo, $userName" else "UangKu terkunci",
-            fontSize = 24.sp, fontWeight = FontWeight.Bold, color = InkColor
+            if (userName.isNotBlank()) s.helloName(userName) else s.uangkuLocked,
+            fontSize = 24.sp, fontWeight = FontWeight.Bold, color = p.textPrimary
         )
         Spacer(Modifier.height(4.dp))
-        Text("Masukkan PIN 4 digit untuk membuka UangKu.", color = MutedColor, fontSize = 14.sp)
+        Text(s.enterPin, color = p.textSecondary, fontSize = 14.sp)
         Spacer(Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for (i in 0 until 4) {
@@ -420,7 +476,7 @@ private fun PinLockScreen(expectedHash: String, userName: String, onUnlocked: ()
                     modifier = Modifier
                         .size(16.dp)
                         .clip(CircleShape)
-                        .background(if (i < pin.length) PrimaryIndigo else LavenderDeep)
+                        .background(if (i < pin.length) p.primary else p.lavenderDeep)
                 )
             }
         }
@@ -433,7 +489,7 @@ private fun PinLockScreen(expectedHash: String, userName: String, onUnlocked: ()
                 if (pin.length == 4) {
                     if (hashPin(pin) == expectedHash) onUnlocked()
                     else {
-                        error = "PIN salah, coba lagi ya."
+                        error = s.wrongPin
                         pin = ""
                     }
                 }
@@ -448,7 +504,7 @@ private fun PinLockScreen(expectedHash: String, userName: String, onUnlocked: ()
         )
         if (error != null) {
             Spacer(Modifier.height(10.dp))
-            Text(error!!, color = ExpenseRed, fontSize = 13.sp, textAlign = TextAlign.Center)
+            Text(error!!, color = p.danger, fontSize = 13.sp, textAlign = TextAlign.Center)
         }
     }
 }

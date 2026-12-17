@@ -97,7 +97,7 @@ val CategoryPalette = listOf(
 fun categoryColor(categoryId: Long?): Color =
     CategoryPalette[((categoryId ?: 0L) % CategoryPalette.size).toInt().let { if (it < 0) -it else it }]
 
-private val idLocale = Locale("id", "ID")
+val idLocale = Locale("id", "ID")
 
 /** 1234567 -> "1.234.567" */
 fun formatNumber(value: Long): String {
@@ -119,20 +119,21 @@ fun formatSignedRupiah(tx: Tx): String = when (tx.type) {
     TxType.TRANSFER -> formatRupiah(tx.amount)
 }
 
-private val dateFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", idLocale)
-private val monthFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", idLocale)
-private val weekdayFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", idLocale)
+fun formatDate(date: LocalDate, locale: Locale = idLocale): String =
+    date.format(DateTimeFormatter.ofPattern("d MMMM yyyy", locale))
 
-fun formatDate(date: LocalDate): String = date.format(dateFormatter)
-fun formatMonth(ym: YearMonth): String = ym.atDay(1).format(monthFormatter)
-fun formatWeekdayDate(date: LocalDate): String = date.format(weekdayFormatter)
+fun formatMonth(ym: YearMonth, locale: Locale = idLocale): String =
+    ym.atDay(1).format(DateTimeFormatter.ofPattern("MMMM yyyy", locale))
 
-fun dayLabel(date: LocalDate): String {
+fun formatWeekdayDate(date: LocalDate, locale: Locale = idLocale): String =
+    date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", locale))
+
+fun dayLabel(date: LocalDate, strings: AppStrings = IdStrings): String {
     val today = LocalDate.now()
     return when (date) {
-        today -> "Hari ini"
-        today.minusDays(1) -> "Kemarin"
-        else -> formatDate(date)
+        today -> strings.today
+        today.minusDays(1) -> strings.yesterday
+        else -> formatDate(date, strings.locale)
     }
 }
 
@@ -216,11 +217,12 @@ private class ExprParser(private val s: String) {
 
 @Composable
 fun AppCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val p = LocalPalette.current
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = androidx.compose.foundation.BorderStroke(1.dp, BorderColor),
+        colors = CardDefaults.cardColors(containerColor = p.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, p.border),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(modifier = Modifier.padding(20.dp)) { content() }
@@ -229,22 +231,23 @@ fun AppCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 
 @Composable
 fun SectionTitle(title: String, actionText: String? = null, onAction: (() -> Unit)? = null) {
+    val p = LocalPalette.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = InkColor)
+        Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = p.textPrimary)
         if (actionText != null && onAction != null) {
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(LavenderSurface)
+                    .background(p.lavender)
                     .clickable { onAction() }
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
-                    actionText, color = PrimaryIndigo, fontSize = 12.sp,
+                    actionText, color = p.primary, fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -279,6 +282,7 @@ fun CategoryIcon(
     size: Int = 46,
     categoryName: String? = null
 ) {
+    val p = LocalPalette.current
     val vector = categoryVectorIcon(categoryName) ?: emojiVectorIcon(icon)
     Box(
         modifier = Modifier
@@ -326,24 +330,25 @@ fun EmptyState(
     ctaText: String? = null,
     onCta: (() -> Unit)? = null
 ) {
+    val p = LocalPalette.current
     Column(
         modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            modifier = Modifier.size(72.dp).clip(CircleShape).background(LavenderSurface),
+            modifier = Modifier.size(72.dp).clip(CircleShape).background(p.lavender),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = icon, contentDescription = null, tint = PrimaryIndigo,
+                imageVector = icon, contentDescription = null, tint = p.primary,
                 modifier = Modifier.size(34.dp)
             )
         }
         Spacer(Modifier.height(12.dp))
-        Text(title, fontWeight = FontWeight.Bold, color = InkColor, textAlign = TextAlign.Center)
+        Text(title, fontWeight = FontWeight.Bold, color = p.textPrimary, textAlign = TextAlign.Center)
         Spacer(Modifier.height(2.dp))
         Text(
-            subtitle, color = MutedColor, fontSize = 13.sp, textAlign = TextAlign.Center,
+            subtitle, color = p.textSecondary, fontSize = 13.sp, textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
         if (ctaText != null && onCta != null) {
@@ -369,6 +374,7 @@ fun GradientButton(
     enabled: Boolean = true,
     icon: ImageVector? = null
 ) {
+    val p = LocalPalette.current
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -377,7 +383,7 @@ fun GradientButton(
             .clip(RoundedCornerShape(18.dp))
             .background(
                 if (enabled) PrimaryGradient
-                else Brush.linearGradient(listOf(FaintColor, FaintColor))
+                else Brush.linearGradient(listOf(p.textMuted, p.textMuted))
             )
             .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center
@@ -403,11 +409,12 @@ fun SoftButton(
     textColor: Color = PrimaryIndigo,
     icon: ImageVector? = null
 ) {
+    val p = LocalPalette.current
     Box(
         modifier = modifier
             .height(50.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(LavenderSurface)
+            .background(p.lavender)
             .clickable { onClick() }
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center
@@ -427,13 +434,13 @@ fun SoftButton(
 
 @Composable
 fun appFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = PrimaryIndigo,
-    unfocusedBorderColor = BorderColor,
-    focusedContainerColor = Color.White,
-    unfocusedContainerColor = Color(0xFFFBFBFE),
-    focusedLabelColor = PrimaryIndigo,
-    unfocusedLabelColor = MutedColor,
-    cursorColor = PrimaryIndigo
+    focusedBorderColor = p.primary,
+    unfocusedBorderColor = p.border,
+    focusedContainerColor = p.inputBgFocused,
+    unfocusedContainerColor = p.inputBg,
+    focusedLabelColor = p.primary,
+    unfocusedLabelColor = p.textSecondary,
+    cursorColor = p.primary
 )
 
 @Composable
@@ -444,12 +451,14 @@ fun AppTextField(
     modifier: Modifier = Modifier,
     placeholder: String? = null
 ) {
+    val p = LocalPalette.current
+    val p = LocalPalette.current
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
         placeholder = if (placeholder != null) {
-            { Text(placeholder, color = FaintColor) }
+            { Text(placeholder, color = p.textMuted) }
         } else null,
         singleLine = true,
         modifier = modifier.fillMaxWidth(),
@@ -466,6 +475,7 @@ fun AmountField(
     label: String,
     modifier: Modifier = Modifier
 ) {
+    val p = LocalPalette.current
     val display = digits.toLongOrNull()?.let { formatNumber(it) } ?: ""
     OutlinedTextField(
         value = display,
@@ -475,7 +485,7 @@ fun AmountField(
             })
         },
         label = { Text(label) },
-        prefix = { Text("Rp ", color = MutedColor, fontWeight = FontWeight.SemiBold) },
+        prefix = { Text("Rp ", color = p.textSecondary, fontWeight = FontWeight.SemiBold) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = modifier.fillMaxWidth(),
@@ -491,12 +501,13 @@ fun ChoiceChip(
     icon: ImageVector? = null,
     onClick: () -> Unit
 ) {
+    val p = LocalPalette.current
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .then(
                 if (selected) Modifier.background(PrimaryGradient)
-                else Modifier.background(Color.White).border(1.dp, BorderColor, RoundedCornerShape(50))
+                else Modifier.background(p.chipBg).border(1.dp, p.border, RoundedCornerShape(50))
             )
             .clickable { onClick() }
             .padding(horizontal = 16.dp, vertical = 9.dp)
@@ -505,13 +516,13 @@ fun ChoiceChip(
             if (icon != null) {
                 Icon(
                     imageVector = icon, contentDescription = null,
-                    tint = if (selected) Color.White else PrimaryIndigo,
+                    tint = if (selected) Color.White else p.primary,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(Modifier.width(6.dp))
             }
             Text(
-                label, color = if (selected) Color.White else InkColor,
+                label, color = if (selected) Color.White else p.textPrimary,
                 fontSize = 13.sp, fontWeight = FontWeight.SemiBold
             )
         }
@@ -526,6 +537,7 @@ fun QuickAction(
     tint: Color = PrimaryIndigo,
     onClick: () -> Unit
 ) {
+    val p = LocalPalette.current
     Column(
         modifier = Modifier.clickable { onClick() }.padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -540,19 +552,20 @@ fun QuickAction(
             )
         }
         Spacer(Modifier.height(6.dp))
-        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = InkColor)
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
     }
 }
 
 /** Rounded progress bar with soft track. */
 @Composable
 fun AppProgressBar(fraction: Float, color: Color, height: Int = 10) {
+    val p = LocalPalette.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(height.dp)
             .clip(RoundedCornerShape(50))
-            .background(Color(0xFFEEF0F7))
+            .background(p.track)
     ) {
         if (fraction > 0f) {
             Box(
@@ -569,6 +582,7 @@ fun AppProgressBar(fraction: Float, color: Color, height: Int = 10) {
 /** Donut chart: slices of (value, color) with small gaps between slices. */
 @Composable
 fun DonutChart(slices: List<Pair<Long, Color>>, modifier: Modifier = Modifier, sizeDp: Int = 150) {
+    val p = LocalPalette.current
     val total = slices.sumOf { it.first }.coerceAtLeast(1L)
     Canvas(modifier = modifier.size(sizeDp.dp)) {
         val stroke = size.minDimension * 0.20f
@@ -576,7 +590,7 @@ fun DonutChart(slices: List<Pair<Long, Color>>, modifier: Modifier = Modifier, s
         val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
         val topLeft = Offset(inset, inset)
         drawArc(
-            color = Color(0xFFEEF0F7), startAngle = 0f, sweepAngle = 360f,
+            color = p.track, startAngle = 0f, sweepAngle = 360f,
             useCenter = false, topLeft = topLeft, size = arcSize,
             style = Stroke(width = stroke, cap = StrokeCap.Butt)
         )
@@ -598,23 +612,25 @@ fun DonutChart(slices: List<Pair<Long, Color>>, modifier: Modifier = Modifier, s
 
 @Composable
 fun TxRow(snapshot: Snapshot, tx: Tx, onClick: (() -> Unit)? = null) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
     val category = snapshot.category(tx.categoryId)
     val wallet = snapshot.wallet(tx.walletId)
     val title = when (tx.type) {
-        TxType.TRANSFER -> "Pindah Saldo"
-        else -> category?.name ?: "Lainnya"
+        TxType.TRANSFER -> s.transfer
+        else -> category?.let { s.categoryName(it.name) } ?: s.others
     }
     val subtitle = buildString {
         if (tx.description.isNotBlank()) append(tx.description).append(" · ")
         append(wallet?.name ?: "-")
         if (tx.type == TxType.TRANSFER) {
-            append(" ke ").append(snapshot.wallet(tx.toWalletId ?: -1L)?.name ?: "-")
+            append(" ").append(s.transferTo(snapshot.wallet(tx.toWalletId ?: -1L)?.name ?: "-"))
         }
     }
     val amountColor = when (tx.type) {
-        TxType.INCOME -> IncomeGreen
-        TxType.EXPENSE -> InkColor
-        TxType.TRANSFER -> MutedColor
+        TxType.INCOME -> p.success
+        TxType.EXPENSE -> p.textPrimary
+        TxType.TRANSFER -> p.textSecondary
     }
     Row(
         modifier = Modifier
@@ -631,12 +647,12 @@ fun TxRow(snapshot: Snapshot, tx: Tx, onClick: (() -> Unit)? = null) {
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                title, fontWeight = FontWeight.SemiBold, color = InkColor, fontSize = 15.sp,
+                title, fontWeight = FontWeight.SemiBold, color = p.textPrimary, fontSize = 15.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(1.dp))
             Text(
-                subtitle, color = MutedColor, fontSize = 12.sp, maxLines = 1,
+                subtitle, color = p.textSecondary, fontSize = 12.sp, maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -656,6 +672,7 @@ val CategoryIconChoices = listOf(
 
 @Composable
 fun IconPicker(selected: String, choices: List<String>, onSelect: (String) -> Unit) {
+    val p = LocalPalette.current
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (icon in choices.take(8)) {
             Box(
@@ -663,10 +680,10 @@ fun IconPicker(selected: String, choices: List<String>, onSelect: (String) -> Un
                     .size(42.dp)
                     .clip(CircleShape)
                     .background(
-                        if (icon == selected) LavenderDeep else Color(0xFFEEF0F7)
+                        if (icon == selected) p.lavenderDeep else p.track
                     )
                     .then(
-                        if (icon == selected) Modifier.border(2.dp, PrimaryIndigo, CircleShape)
+                        if (icon == selected) Modifier.border(2.dp, p.primary, CircleShape)
                         else Modifier
                     )
                     .clickable { onSelect(icon) },
@@ -676,7 +693,7 @@ fun IconPicker(selected: String, choices: List<String>, onSelect: (String) -> Un
                 if (vector != null) {
                     Icon(
                         imageVector = vector, contentDescription = null,
-                        tint = PrimaryIndigo, modifier = Modifier.size(21.dp)
+                        tint = p.primary, modifier = Modifier.size(21.dp)
                     )
                 } else {
                     Text(icon, fontSize = 18.sp)
