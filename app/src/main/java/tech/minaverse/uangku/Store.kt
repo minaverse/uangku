@@ -32,7 +32,20 @@ data class Tx(
     val toWalletId: Long?,
     val description: String,
     val date: LocalDate,
-    val createdAt: Long
+    val createdAt: Long,
+    val ruleId: Long? = null,
+    val ruleYm: String? = null
+)
+
+data class RecurringRule(
+    val id: Long,
+    val type: TxType, // INCOME or EXPENSE
+    val amount: Long,
+    val categoryId: Long?,
+    val walletId: Long,
+    val description: String,
+    val dayOfMonth: Int,
+    val lastYm: String
 )
 
 /** categoryId == null means the total monthly budget. */
@@ -46,7 +59,8 @@ data class Snapshot(
     val wallets: List<Wallet>,
     val categories: List<Category>,
     val transactions: List<Tx>,
-    val budgets: List<Budget>
+    val budgets: List<Budget>,
+    val recurringRules: List<RecurringRule> = emptyList()
 ) {
     fun walletBalance(walletId: Long): Long {
         val wallet = wallets.firstOrNull { it.id == walletId } ?: return 0L
@@ -193,6 +207,8 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 1) 
                 while (c.moveToNext()) {
                     val categoryIdx = c.getColumnIndexOrThrow("category_id")
                     val toWalletIdx = c.getColumnIndexOrThrow("to_wallet_id")
+                    val ruleIdx = c.getColumnIndexOrThrow("rule_id")
+                    val ruleYmIdx = c.getColumnIndexOrThrow("rule_ym")
                     transactions.add(
                         Tx(
                             id = c.getLong(c.getColumnIndexOrThrow("id")),
@@ -203,7 +219,9 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 1) 
                             toWalletId = if (c.isNull(toWalletIdx)) null else c.getLong(toWalletIdx),
                             description = c.getString(c.getColumnIndexOrThrow("description")),
                             date = LocalDate.parse(c.getString(c.getColumnIndexOrThrow("date"))),
-                            createdAt = c.getLong(c.getColumnIndexOrThrow("created_at"))
+                            createdAt = c.getLong(c.getColumnIndexOrThrow("created_at")),
+                            ruleId = if (c.isNull(ruleIdx)) null else c.getLong(ruleIdx),
+                            ruleYm = if (c.isNull(ruleYmIdx)) null else c.getString(ruleYmIdx)
                         )
                     )
                 }
@@ -221,6 +239,24 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 1) 
                 )
             }
         }
+        val recurringRules = mutableListOf<RecurringRule>()
+        db.query("recurring_rules", null, null, null, null, null, "id ASC").use { c ->
+            while (c.moveToNext()) {
+                val categoryIdx = c.getColumnIndexOrThrow("category_id")
+                recurringRules.add(
+                    RecurringRule(
+                        id = c.getLong(c.getColumnIndexOrThrow("id")),
+                        type = TxType.valueOf(c.getString(c.getColumnIndexOrThrow("type"))),
+                        amount = c.getLong(c.getColumnIndexOrThrow("amount")),
+                        categoryId = if (c.isNull(categoryIdx)) null else c.getLong(categoryIdx),
+                        walletId = c.getLong(c.getColumnIndexOrThrow("wallet_id")),
+                        description = c.getString(c.getColumnIndexOrThrow("description")),
+                        dayOfMonth = c.getInt(c.getColumnIndexOrThrow("day_of_month")),
+                        lastYm = c.getString(c.getColumnIndexOrThrow("last_ym"))
+                    )
+                )
+            }
+        }
         return Snapshot(
             userName = getMeta("user_name") ?: "",
             onboarded = getMeta("onboarded") == "1",
@@ -229,7 +265,8 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 1) 
             wallets = wallets,
             categories = categories,
             transactions = transactions,
-            budgets = budgets
+            budgets = budgets,
+            recurringRules = recurringRules
         )
     }
 
@@ -397,6 +434,44 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 1) 
         }
     }
 
+    /** Edit a recurring rule. Already-generated transactions are untouched. */
+    fun updateRecurringRule(
+        id: Long, type: TxType, amount: Long, categoryId: Long?, walletId: Long,
+        description: String, dayOfMonth: Int
+    ) {
+        require(type != TxType.TRANSFER) { "Transaksi berulang tidak bisa berupa pindah saldo" }
+        require(amount > 0L) { "Jumlah harus lebih dari 0" }
+        val values = ContentValues().apply {
+            put("type", type.name)
+            put("amount", amount)
+            if (categoryId == null) putNull("category_id") else put("category_id", categoryId)
+            put("wallet_id", walletId)
+            put("description", description)
+            put("day_of_month", dayOfMonth.coerceIn(1, 31))
+        }
+        writableDatabase.update("recurring_rules", values, "id=?", arrayOf(id.toString()))
+    }
+
+    /**
+     * Delete a recurring rule so it stops generating. Transactions it already
+     * generated are kept; they are detached from the rule.
+     */
+    fun deleteRecurringRule(id: Long) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val detach = ContentValues().apply {
+                putNull("rule_id")
+                putNull("rule_ym")
+            }
+            db.update("transactions", detach, "rule_id=?", arrayOf(id.toString()))
+            db.delete("recurring_rules", "id=?", arrayOf(id.toString()))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     // ---------- budgets ----------
     fun setBudget(categoryId: Long?, limit: Long) {
         val db = writableDatabase
@@ -421,7 +496,7 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 1) 
         val snap = snapshot()
         val root = JSONObject()
         root.put("app", "UangKu")
-        root.put("version", 1)
+        root.put("version", 2)
         root.put("userName", snap.userName)
         root.put("hideBalanceDefault", snap.hideBalanceDefault)
         root.put("wallets", JSONArray().apply {
@@ -444,6 +519,8 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 1) 
                 if (t.toWalletId != null) put("toWalletId", t.toWalletId)
                 put("description", t.description); put("date", t.date.toString())
                 put("createdAt", t.createdAt)
+                if (t.ruleId != null) put("ruleId", t.ruleId)
+                if (t.ruleYm != null) put("ruleYm", t.ruleYm)
             })
         })
         root.put("budgets", JSONArray().apply {
@@ -452,13 +529,277 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 1) 
                 put("limit", b.limit)
             })
         })
+        root.put("recurringRules", JSONArray().apply {
+            for (r in snap.recurringRules) put(JSONObject().apply {
+                put("id", r.id); put("type", r.type.name); put("amount", r.amount)
+                if (r.categoryId != null) put("categoryId", r.categoryId)
+                put("walletId", r.walletId)
+                put("description", r.description)
+                put("dayOfMonth", r.dayOfMonth)
+                put("lastYm", r.lastYm)
+            })
+        })
         return root.toString(2)
     }
 
-    /** Replaces all data with the backup content. Throws on invalid input. */
+    // ----- import validation helpers: everything is checked BEFORE any data is touched -----
+
+    private fun invalid(message: String): Nothing =
+        throw IllegalArgumentException("File backup tidak valid: $message")
+
+    private fun reqArray(root: JSONObject, key: String): JSONArray {
+        val value = root.opt(key) ?: invalid("bagian \"$key\" tidak ada")
+        return value as? JSONArray ?: invalid("bagian \"$key\" bukan daftar")
+    }
+
+    private fun optArray(root: JSONObject, key: String): JSONArray {
+        val value = root.opt(key) ?: return JSONArray()
+        if (value == JSONObject.NULL) return JSONArray()
+        return value as? JSONArray ?: invalid("bagian \"$key\" bukan daftar")
+    }
+
+    private fun reqObject(array: JSONArray, index: Int, what: String): JSONObject =
+        array.opt(index) as? JSONObject ?: invalid("$what ke-${index + 1} bukan objek")
+
+    private fun reqLong(obj: JSONObject, key: String, what: String): Long {
+        val value = obj.opt(key) ?: invalid("$what: \"$key\" tidak ada")
+        val number = value as? Number ?: invalid("$what: \"$key\" bukan angka")
+        val asDouble = number.toDouble()
+        if (asDouble.isNaN() || asDouble.isInfinite() || asDouble != kotlin.math.floor(asDouble)) {
+            invalid("$what: \"$key\" bukan bilangan bulat")
+        }
+        return number.toLong()
+    }
+
+    private fun optLong(obj: JSONObject, key: String, what: String): Long? {
+        val value = obj.opt(key) ?: return null
+        if (value == JSONObject.NULL) return null
+        return reqLong(obj, key, what)
+    }
+
+    private fun reqString(obj: JSONObject, key: String, what: String, maxLength: Int = 200): String {
+        val value = obj.opt(key) ?: invalid("$what: \"$key\" tidak ada")
+        val text = value as? String ?: invalid("$what: \"$key\" bukan teks")
+        if (text.length > maxLength) invalid("$what: \"$key\" terlalu panjang")
+        return text
+    }
+
+    private fun optString(
+        obj: JSONObject, key: String, what: String, default: String, maxLength: Int = 500
+    ): String {
+        val value = obj.opt(key) ?: return default
+        if (value == JSONObject.NULL) return default
+        val text = value as? String ?: invalid("$what: \"$key\" bukan teks")
+        if (text.length > maxLength) invalid("$what: \"$key\" terlalu panjang")
+        return text
+    }
+
+    private fun optBool(obj: JSONObject, key: String, what: String): Boolean {
+        val value = obj.opt(key) ?: return false
+        if (value == JSONObject.NULL) return false
+        return value as? Boolean ?: invalid("$what: \"$key\" bukan true/false")
+    }
+
+    private fun reqType(obj: JSONObject, what: String): TxType {
+        val name = reqString(obj, "type", what, 20)
+        return try {
+            TxType.valueOf(name)
+        } catch (_: IllegalArgumentException) {
+            invalid("$what: jenis \"$name\" tidak dikenal")
+        }
+    }
+
+    private fun checkAmount(amount: Long, what: String) {
+        if (amount <= 0L || amount > 999_999_999_999_999L) {
+            invalid("$what: jumlah tidak masuk akal")
+        }
+    }
+
+    /**
+     * Replaces all data with the backup content.
+     *
+     * Safety: the whole file is parsed and validated (types, required fields,
+     * sane values, referential integrity) before anything is deleted, and the
+     * replacement itself runs in a single DB transaction. A corrupt file
+     * therefore aborts with the current data completely untouched.
+     * Old v1 backups (without recurringRules) still import fine.
+     */
     fun importJson(text: String) {
-        val root = JSONObject(text)
-        require(root.optString("app") == "UangKu") { "Bukan file backup UangKu" }
+        if (text.length > 20_000_000) invalid("file terlalu besar")
+        val root = try {
+            JSONObject(text)
+        } catch (_: Exception) {
+            invalid("bukan file JSON")
+        }
+        if (root.opt("app") != "UangKu") invalid("bukan file backup UangKu")
+        val version = optLong(root, "version", "backup") ?: 1L
+        if (version < 1L || version > 2L) invalid("versi backup $version tidak didukung")
+        val userName = optString(root, "userName", "backup", "", 100)
+        val hideBalanceDefault = optBool(root, "hideBalanceDefault", "backup")
+
+        // ---- wallets ----
+        val walletsJson = reqArray(root, "wallets")
+        if (walletsJson.length() > 1000) invalid("terlalu banyak dompet")
+        val wallets = mutableListOf<Wallet>()
+        val walletIds = mutableSetOf<Long>()
+        for (i in 0 until walletsJson.length()) {
+            val w = reqObject(walletsJson, i, "dompet")
+            val id = reqLong(w, "id", "dompet")
+            if (id <= 0L || !walletIds.add(id)) invalid("id dompet duplikat/tidak valid")
+            val name = reqString(w, "name", "dompet", 100)
+            if (name.isBlank()) invalid("nama dompet kosong")
+            val initial = optLong(w, "initialBalance", "dompet") ?: 0L
+            if (initial < -999_999_999_999_999L || initial > 999_999_999_999_999L) {
+                invalid("saldo awal dompet tidak masuk akal")
+            }
+            wallets.add(Wallet(id, name, optString(w, "icon", "dompet", "👛", 16), initial))
+        }
+
+        // ---- categories ----
+        val categoriesJson = reqArray(root, "categories")
+        if (categoriesJson.length() > 1000) invalid("terlalu banyak kategori")
+        val categories = mutableListOf<Category>()
+        val categoryById = mutableMapOf<Long, Category>()
+        for (i in 0 until categoriesJson.length()) {
+            val c = reqObject(categoriesJson, i, "kategori")
+            val id = reqLong(c, "id", "kategori")
+            if (id <= 0L || categoryById.containsKey(id)) invalid("id kategori duplikat/tidak valid")
+            val name = reqString(c, "name", "kategori", 100)
+            if (name.isBlank()) invalid("nama kategori kosong")
+            val type = reqType(c, "kategori")
+            if (type == TxType.TRANSFER) invalid("kategori tidak boleh berjenis pindah saldo")
+            val category = Category(
+                id, name, optString(c, "icon", "kategori", "📦", 16), type,
+                optBool(c, "hidden", "kategori"), optBool(c, "isDefault", "kategori")
+            )
+            categories.add(category)
+            categoryById[id] = category
+        }
+
+        // ---- recurring rules (absent in v1 backups) ----
+        val rulesJson = optArray(root, "recurringRules")
+        if (rulesJson.length() > 1000) invalid("terlalu banyak transaksi berulang")
+        val rules = mutableListOf<RecurringRule>()
+        val ruleIds = mutableSetOf<Long>()
+        for (i in 0 until rulesJson.length()) {
+            val r = reqObject(rulesJson, i, "transaksi berulang")
+            val id = reqLong(r, "id", "transaksi berulang")
+            if (id <= 0L || !ruleIds.add(id)) invalid("id transaksi berulang duplikat/tidak valid")
+            val type = reqType(r, "transaksi berulang")
+            if (type == TxType.TRANSFER) invalid("transaksi berulang tidak boleh pindah saldo")
+            val amount = reqLong(r, "amount", "transaksi berulang")
+            checkAmount(amount, "transaksi berulang")
+            val categoryId = optLong(r, "categoryId", "transaksi berulang")
+            if (categoryId != null) {
+                val category = categoryById[categoryId]
+                    ?: invalid("transaksi berulang merujuk kategori yang tidak ada")
+                if (category.type != type) invalid("kategori transaksi berulang tidak cocok jenisnya")
+            }
+            val walletId = reqLong(r, "walletId", "transaksi berulang")
+            if (walletId !in walletIds) invalid("transaksi berulang merujuk dompet yang tidak ada")
+            val day = reqLong(r, "dayOfMonth", "transaksi berulang")
+            if (day < 1L || day > 31L) invalid("tanggal transaksi berulang harus 1-31")
+            val lastYm = reqString(r, "lastYm", "transaksi berulang", 10)
+            val parsedYm = try {
+                YearMonth.parse(lastYm)
+            } catch (_: Exception) {
+                invalid("bulan terakhir transaksi berulang tidak valid")
+            }
+            if (parsedYm.year < 2000 || parsedYm.year > 2100) {
+                invalid("bulan terakhir transaksi berulang tidak masuk akal")
+            }
+            rules.add(
+                RecurringRule(
+                    id, type, amount, categoryId, walletId,
+                    optString(r, "description", "transaksi berulang", ""),
+                    day.toInt(), lastYm
+                )
+            )
+        }
+
+        // ---- transactions ----
+        val transactionsJson = reqArray(root, "transactions")
+        if (transactionsJson.length() > 200_000) invalid("terlalu banyak transaksi")
+        val transactions = mutableListOf<Tx>()
+        val txIds = mutableSetOf<Long>()
+        val ruleOccurrences = mutableSetOf<Pair<Long, String>>()
+        for (i in 0 until transactionsJson.length()) {
+            val t = reqObject(transactionsJson, i, "transaksi")
+            val id = reqLong(t, "id", "transaksi")
+            if (id <= 0L || !txIds.add(id)) invalid("id transaksi duplikat/tidak valid")
+            val type = reqType(t, "transaksi")
+            val amount = reqLong(t, "amount", "transaksi")
+            checkAmount(amount, "transaksi")
+            val categoryId = optLong(t, "categoryId", "transaksi")
+            val walletId = reqLong(t, "walletId", "transaksi")
+            if (walletId !in walletIds) invalid("transaksi merujuk dompet yang tidak ada")
+            val toWalletId = optLong(t, "toWalletId", "transaksi")
+            if (type == TxType.TRANSFER) {
+                if (toWalletId == null || toWalletId !in walletIds) {
+                    invalid("pindah saldo merujuk dompet tujuan yang tidak ada")
+                }
+                if (toWalletId == walletId) invalid("pindah saldo ke dompet yang sama")
+            } else {
+                if (toWalletId != null) invalid("transaksi biasa tidak boleh punya dompet tujuan")
+                if (categoryId == null) invalid("transaksi tidak punya kategori")
+                val category = categoryById[categoryId]
+                    ?: invalid("transaksi merujuk kategori yang tidak ada")
+                if (category.type != type) invalid("kategori transaksi tidak cocok jenisnya")
+            }
+            if (type == TxType.TRANSFER && categoryId != null && categoryId !in categoryById) {
+                invalid("transaksi merujuk kategori yang tidak ada")
+            }
+            val dateText = reqString(t, "date", "transaksi", 12)
+            val date = try {
+                LocalDate.parse(dateText)
+            } catch (_: Exception) {
+                invalid("tanggal transaksi tidak valid")
+            }
+            if (date.year < 2000 || date.year > 2100) invalid("tanggal transaksi tidak masuk akal")
+            val createdAt = optLong(t, "createdAt", "transaksi") ?: 0L
+            if (createdAt < 0L) invalid("waktu transaksi tidak valid")
+            val ruleId = optLong(t, "ruleId", "transaksi")
+            val ruleYm = if (t.opt("ruleYm") == null || t.opt("ruleYm") == JSONObject.NULL) null
+            else reqString(t, "ruleYm", "transaksi", 10)
+            if (ruleId != null) {
+                if (ruleId !in ruleIds) invalid("transaksi merujuk aturan berulang yang tidak ada")
+                if (ruleYm == null) invalid("transaksi berulang tidak punya penanda bulan")
+                try {
+                    YearMonth.parse(ruleYm)
+                } catch (_: Exception) {
+                    invalid("penanda bulan transaksi berulang tidak valid")
+                }
+                if (!ruleOccurrences.add(ruleId to ruleYm)) {
+                    invalid("transaksi berulang duplikat untuk bulan yang sama")
+                }
+            }
+            transactions.add(
+                Tx(
+                    id, type, amount, categoryId, walletId, toWalletId,
+                    optString(t, "description", "transaksi", ""), date, createdAt,
+                    ruleId, ruleYm
+                )
+            )
+        }
+
+        // ---- budgets ----
+        val budgetsJson = optArray(root, "budgets")
+        if (budgetsJson.length() > 1000) invalid("terlalu banyak budget")
+        val budgets = mutableListOf<Budget>()
+        val budgetCategoryIds = mutableSetOf<Long?>()
+        for (i in 0 until budgetsJson.length()) {
+            val b = reqObject(budgetsJson, i, "budget")
+            val categoryId = optLong(b, "categoryId", "budget")
+            if (categoryId != null && categoryId !in categoryById) {
+                invalid("budget merujuk kategori yang tidak ada")
+            }
+            if (!budgetCategoryIds.add(categoryId)) invalid("budget duplikat untuk kategori yang sama")
+            val limit = reqLong(b, "limit", "budget")
+            checkAmount(limit, "budget")
+            budgets.add(Budget(0L, categoryId, limit))
+        }
+
+        // ---- everything validated: replace atomically in one transaction ----
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -468,59 +809,71 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 1) 
             db.delete("wallets", null, null)
             db.delete("categories", null, null)
 
-            val wallets = root.getJSONArray("wallets")
-            for (i in 0 until wallets.length()) {
-                val w = wallets.getJSONObject(i)
-                db.insert("wallets", null, ContentValues().apply {
-                    put("id", w.getLong("id")); put("name", w.getString("name"))
-                    put("icon", w.optString("icon", "👛"))
-                    put("initial_balance", w.optLong("initialBalance", 0L))
+            for (w in wallets) {
+                val rowId = db.insert("wallets", null, ContentValues().apply {
+                    put("id", w.id); put("name", w.name); put("icon", w.icon)
+                    put("initial_balance", w.initialBalance)
                 })
+                if (rowId == -1L) invalid("gagal menulis dompet")
             }
-            val categories = root.getJSONArray("categories")
-            for (i in 0 until categories.length()) {
-                val c = categories.getJSONObject(i)
-                db.insert("categories", null, ContentValues().apply {
-                    put("id", c.getLong("id")); put("name", c.getString("name"))
-                    put("icon", c.optString("icon", "📦"))
-                    put("type", TxType.valueOf(c.getString("type")).name)
-                    put("hidden", if (c.optBoolean("hidden")) 1 else 0)
-                    put("is_default", if (c.optBoolean("isDefault")) 1 else 0)
+            for (c in categories) {
+                val rowId = db.insert("categories", null, ContentValues().apply {
+                    put("id", c.id); put("name", c.name); put("icon", c.icon)
+                    put("type", c.type.name)
+                    put("hidden", if (c.hidden) 1 else 0)
+                    put("is_default", if (c.isDefault) 1 else 0)
                 })
+                if (rowId == -1L) invalid("gagal menulis kategori")
             }
-            val transactions = root.getJSONArray("transactions")
-            for (i in 0 until transactions.length()) {
-                val t = transactions.getJSONObject(i)
-                db.insert("transactions", null, ContentValues().apply {
-                    put("id", t.getLong("id"))
-                    put("type", TxType.valueOf(t.getString("type")).name)
-                    put("amount", t.getLong("amount"))
-                    if (t.has("categoryId")) put("category_id", t.getLong("categoryId"))
-                    else putNull("category_id")
-                    put("wallet_id", t.getLong("walletId"))
-                    if (t.has("toWalletId")) put("to_wallet_id", t.getLong("toWalletId"))
-                    else putNull("to_wallet_id")
-                    put("description", t.optString("description", ""))
-                    put("date", t.getString("date"))
-                    put("created_at", t.optLong("createdAt", 0L))
+            for (r in rules) {
+                val rowId = db.insert("recurring_rules", null, ContentValues().apply {
+                    put("id", r.id); put("type", r.type.name); put("amount", r.amount)
+                    if (r.categoryId == null) putNull("category_id")
+                    else put("category_id", r.categoryId)
+                    put("wallet_id", r.walletId)
+                    put("description", r.description)
+                    put("day_of_month", r.dayOfMonth)
+                    put("last_ym", r.lastYm)
                 })
+                if (rowId == -1L) invalid("gagal menulis transaksi berulang")
             }
-            val budgets = root.optJSONArray("budgets") ?: JSONArray()
-            for (i in 0 until budgets.length()) {
-                val b = budgets.getJSONObject(i)
-                db.insert("budgets", null, ContentValues().apply {
-                    if (b.has("categoryId")) put("category_id", b.getLong("categoryId"))
-                    else putNull("category_id")
-                    put("limit_amount", b.getLong("limit"))
+            for (t in transactions) {
+                val rowId = db.insert("transactions", null, ContentValues().apply {
+                    put("id", t.id); put("type", t.type.name); put("amount", t.amount)
+                    if (t.categoryId == null) putNull("category_id")
+                    else put("category_id", t.categoryId)
+                    put("wallet_id", t.walletId)
+                    if (t.toWalletId == null) putNull("to_wallet_id")
+                    else put("to_wallet_id", t.toWalletId)
+                    put("description", t.description)
+                    put("date", t.date.toString())
+                    put("created_at", t.createdAt)
+                    if (t.ruleId == null) putNull("rule_id") else put("rule_id", t.ruleId)
+                    if (t.ruleYm == null) putNull("rule_ym") else put("rule_ym", t.ruleYm)
                 })
+                if (rowId == -1L) invalid("gagal menulis transaksi")
             }
+            for (b in budgets) {
+                val rowId = db.insert("budgets", null, ContentValues().apply {
+                    if (b.categoryId == null) putNull("category_id")
+                    else put("category_id", b.categoryId)
+                    put("limit_amount", b.limit)
+                })
+                if (rowId == -1L) invalid("gagal menulis budget")
+            }
+            // meta inside the same transaction so a failure rolls back everything
+            fun putMeta(key: String, value: String) {
+                db.insertWithOnConflict("meta", null, ContentValues().apply {
+                    put("key", key); put("value", value)
+                }, SQLiteDatabase.CONFLICT_REPLACE)
+            }
+            putMeta("user_name", userName)
+            putMeta("hide_balance_default", if (hideBalanceDefault) "1" else "0")
+            putMeta("onboarded", "1")
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
         }
-        setMeta("user_name", root.optString("userName", ""))
-        setMeta("hide_balance_default", if (root.optBoolean("hideBalanceDefault")) "1" else "0")
-        setMeta("onboarded", "1")
     }
 
     fun wipeAll() {

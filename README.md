@@ -2,14 +2,14 @@
 
 Aplikasi pencatat keuangan pribadi untuk Android 14 ke atas. **Full offline, tanpa login** — semua data tersimpan lokal di perangkat (SQLite), tanpa akun, tanpa server, dan tanpa izin internet.
 
-## Fitur MVP (v0.1.0)
+## Fitur (v0.2.0)
 
 - Onboarding singkat: nama pengguna + dompet pertama dengan saldo awal
-- Home: total saldo (bisa disembunyikan), daftar dompet, donut pengeluaran bulan ini per kategori, transaksi terakhir
+- Home premium: kartu saldo gradasi biru-ungu (bisa disembunyikan) dengan statistik bulan ini, aksi cepat, kartu dompet gradasi yang bisa digeser, donut pengeluaran per kategori, transaksi terakhir
 - Catat pemasukan/pengeluaran: multi-transaksi sekali simpan, kategori berikon emoji, kalkulator nominal, transaksi berulang bulanan, pindah saldo antar dompet
 - Transaksi: filter jenis/bulan/kategori, pencarian, grup per hari, edit/hapus, ekspor CSV
-- Budget bulanan total dan per kategori dengan progress bar
-- Profil: kelola kategori, kunci PIN, backup/impor JSON lokal, hapus semua data
+- Budget bulanan total (ring progress) dan per kategori dengan progress bar + sisa budget
+- Profil: kelola transaksi berulang (edit/hentikan), kelola kategori, kunci PIN, backup/impor JSON lokal (termasuk transaksi berulang, file rusak ditolak tanpa mengubah data), hapus semua data
 
 ## Teknologi
 

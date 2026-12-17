@@ -3,6 +3,7 @@ package tech.minaverse.uangku
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -15,8 +16,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -26,6 +30,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -95,7 +100,7 @@ fun TransactionsScreen(controller: Controller, onEditTx: (Long) -> Unit) {
     val grouped = filtered.groupBy { it.date }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { Spacer(Modifier.height(8.dp)) }
@@ -105,18 +110,34 @@ fun TransactionsScreen(controller: Controller, onEditTx: (Long) -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Transaksi", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = InkColor)
-                TextButton(onClick = {
-                    pendingCsv = buildCsv(snap, filtered)
-                    csvLauncher.launch("uangku-transaksi.csv")
-                }) { Text("⬇ Ekspor CSV") }
+                Column {
+                    Text("Transaksi", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = InkColor)
+                    Text(
+                        "${filtered.size} transaksi ditampilkan",
+                        color = MutedColor, fontSize = 13.sp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(LavenderSurface)
+                        .clickable {
+                            pendingCsv = buildCsv(snap, filtered)
+                            csvLauncher.launch("uangku-transaksi.csv")
+                        }
+                        .padding(horizontal = 14.dp, vertical = 9.dp)
+                ) {
+                    Text("⬇ CSV", color = PrimaryIndigo, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
             }
         }
         item {
             OutlinedTextField(
                 value = search, onValueChange = { search = it },
-                label = { Text("🔍 Cari transaksi") }, singleLine = true,
-                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)
+                placeholder = { Text("🔍 Cari deskripsi, kategori, atau dompet", color = FaintColor) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+                colors = appFieldColors()
             )
         }
         item {
@@ -181,18 +202,28 @@ fun TransactionsScreen(controller: Controller, onEditTx: (Long) -> Unit) {
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(dayLabel(date), fontWeight = FontWeight.Bold, color = InkColor)
-                        Text(
-                            (if (dayNet >= 0) "+" else "-") + formatRupiah(kotlin.math.abs(dayNet)),
-                            color = if (dayNet >= 0) IncomeGreen else ExpenseRed,
-                            fontWeight = FontWeight.SemiBold, fontSize = 13.sp
-                        )
+                        Text(dayLabel(date), fontWeight = FontWeight.Bold, color = InkColor, fontSize = 15.sp)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (dayNet >= 0) IncomeSoft else ExpenseSoft)
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                (if (dayNet >= 0) "+" else "-") + formatRupiah(kotlin.math.abs(dayNet)),
+                                color = if (dayNet >= 0) IncomeGreen else ExpenseRed,
+                                fontWeight = FontWeight.Bold, fontSize = 12.sp
+                            )
+                        }
                     }
                 }
                 item(key = "card-$date") {
                     AppCard {
-                        for (tx in txs) {
+                        txs.forEachIndexed { index, tx ->
                             TxRow(snap, tx) { onEditTx(tx.id) }
+                            if (index < txs.lastIndex) {
+                                HorizontalDivider(color = BorderColor.copy(alpha = 0.7f))
+                            }
                         }
                     }
                 }
@@ -291,13 +322,14 @@ fun AddTransactionScreen(
                     )
                 },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(14.dp)
-            ) { Text("+ Transaksi") }
+                shape = RoundedCornerShape(16.dp)
+            ) { Text("+ Transaksi", fontWeight = FontWeight.Bold) }
             if (error != null) Text(error!!, color = ExpenseRed, fontSize = 13.sp)
             Spacer(Modifier.height(4.dp))
         }
         Column(modifier = Modifier.padding(20.dp)) {
-            Button(
+            GradientButton(
+                text = if (total > 0) "Simpan ${formatRupiah(total)}" else "Simpan",
                 onClick = {
                     val invalid = entries.firstOrNull { entry ->
                         (parseAmount(entry.digits) ?: 0L) <= 0L ||
@@ -321,16 +353,8 @@ fun AddTransactionScreen(
                         controller.reload()
                         onClose()
                     }
-                },
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
-            ) {
-                Text(
-                    if (total > 0) "Simpan ${formatRupiah(total)}" else "Simpan",
-                    fontWeight = FontWeight.Bold, fontSize = 16.sp
-                )
-            }
+                }
+            )
         }
     }
 }
@@ -397,7 +421,8 @@ fun EditTransactionScreen(controller: Controller, txId: Long, onClose: () -> Uni
             }
         }
         Column(modifier = Modifier.padding(20.dp)) {
-            Button(
+            GradientButton(
+                text = "Simpan Perubahan",
                 onClick = {
                     val amount = parseAmount(entry.digits) ?: 0L
                     if (amount <= 0L || entry.categoryId == null || entry.walletId == -1L) {
@@ -412,11 +437,8 @@ fun EditTransactionScreen(controller: Controller, txId: Long, onClose: () -> Uni
                         controller.reload()
                         onClose()
                     }
-                },
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
-            ) { Text("Simpan Perubahan", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+                }
+            )
         }
     }
 }
@@ -424,14 +446,25 @@ fun EditTransactionScreen(controller: Controller, txId: Long, onClose: () -> Uni
 @Composable
 fun ScreenHeader(title: String, onClose: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            "‹", fontSize = 30.sp, color = InkColor,
-            modifier = Modifier.clickable { onClose() }.padding(horizontal = 10.dp)
-        )
-        Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = InkColor)
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(Color.White)
+                .border(1.dp, BorderColor, CircleShape)
+                .clickable { onClose() },
+            contentAlignment = Alignment.Center
+        ) {
+            Text("‹", fontSize = 26.sp, color = InkColor, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.width(14.dp))
+        Text(title, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = InkColor)
     }
 }
 
@@ -447,8 +480,8 @@ private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: 
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(50))
-                .background(Color(0xFFEEF0F7))
-                .padding(4.dp)
+                .background(LavenderSurface)
+                .padding(5.dp)
         ) {
             TypeToggle("Pengeluaran", entry.type == TxType.EXPENSE, ExpenseRed, Modifier.weight(1f)) {
                 entry.type = TxType.EXPENSE
@@ -459,25 +492,42 @@ private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: 
                 entry.categoryId = null
             }
         }
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                if (entry.type == TxType.EXPENSE) "Jumlah Pengeluaran" else "Jumlah Pemasukan",
+                color = MutedColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                formatRupiah(parseAmount(entry.digits) ?: 0L),
+                fontSize = 34.sp, fontWeight = FontWeight.Bold,
+                color = if (entry.type == TxType.EXPENSE) ExpenseRed else IncomeGreen,
+                maxLines = 1
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(modifier = Modifier.weight(1f)) {
                 AmountField(entry.digits, { entry.digits = it }, "Jumlah")
             }
-            OutlinedButton(
-                onClick = { showCalculator = true },
-                shape = RoundedCornerShape(14.dp)
-            ) { Text("🧮", fontSize = 18.sp) }
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(LavenderSurface)
+                    .clickable { showCalculator = true },
+                contentAlignment = Alignment.Center
+            ) { Text("🧮", fontSize = 22.sp) }
         }
-        OutlinedTextField(
-            value = entry.description, onValueChange = { entry.description = it },
-            label = { Text("Deskripsi (opsional)") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)
-        )
+        AppTextField(entry.description, { entry.description = it }, "Deskripsi (opsional)")
         Text("Kategori", fontWeight = FontWeight.SemiBold, color = InkColor, fontSize = 14.sp)
         OutlinedTextField(
             value = categorySearch, onValueChange = { categorySearch = it },
-            label = { Text("🔍 Cari kategori") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)
+            placeholder = { Text("🔍 Cari kategori", color = FaintColor) }, singleLine = true,
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+            colors = appFieldColors()
         )
         val categories = snap.categories.filter { category ->
             category.type == entry.type && !category.hidden &&
@@ -494,16 +544,22 @@ private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: 
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(16.dp))
                                 .background(
-                                    if (selected) PrimaryPurple.copy(alpha = 0.16f)
-                                    else Color(0xFFF6F7FB)
+                                    if (selected) LavenderSurface else Color(0xFFF7F8FC)
+                                )
+                                .then(
+                                    if (selected) Modifier.border(
+                                        2.dp, PrimaryIndigo, RoundedCornerShape(16.dp)
+                                    ) else Modifier.border(
+                                        1.dp, BorderColor, RoundedCornerShape(16.dp)
+                                    )
                                 )
                                 .clickable { entry.categoryId = category.id }
-                                .padding(vertical = 10.dp, horizontal = 4.dp),
+                                .padding(vertical = 12.dp, horizontal = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(category.icon, fontSize = 22.sp)
+                            Text(category.icon, fontSize = 24.sp)
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 category.name, fontSize = 11.sp, color = InkColor,
@@ -530,9 +586,26 @@ private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: 
         }
         DateField(entry.date) { entry.date = it }
         if (showRecurring) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(LavenderSurface)
+                    .clickable { entry.recurring = !entry.recurring }
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Checkbox(checked = entry.recurring, onCheckedChange = { entry.recurring = it })
-                Text("Transaksi berulang setiap bulan", color = InkColor, fontSize = 14.sp)
+                Column {
+                    Text(
+                        "🔁 Transaksi berulang setiap bulan",
+                        color = InkColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Otomatis tercatat lagi bulan depan. Bisa diubah di Profil.",
+                        color = MutedColor, fontSize = 11.sp
+                    )
+                }
             }
         }
     }
@@ -582,12 +655,24 @@ private fun TypeToggle(
 @Composable
 fun DateField(date: LocalDate, onDateChange: (LocalDate) -> Unit) {
     var showPicker by remember { mutableStateOf(false) }
-    OutlinedButton(
-        onClick = { showPicker = true },
-        modifier = Modifier.fillMaxWidth().height(52.dp),
-        shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White)
+            .border(1.dp, BorderColor, RoundedCornerShape(16.dp))
+            .clickable { showPicker = true }
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.CenterStart
     ) {
-        Text("📅 ${formatDate(date)}", color = InkColor, fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("📅", fontSize = 18.sp)
+            Spacer(Modifier.width(10.dp))
+            Text(formatDate(date), color = InkColor, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Text("›", color = FaintColor, fontSize = 20.sp)
+        }
     }
     if (showPicker) {
         val state = rememberDatePickerState(
@@ -626,19 +711,18 @@ fun NewCategoryDialog(
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        containerColor = Color.White,
         title = {
             Text(
                 if (type == TxType.INCOME) "Kategori Pemasukan Baru"
-                else "Kategori Pengeluaran Baru"
+                else "Kategori Pengeluaran Baru",
+                fontWeight = FontWeight.Bold
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = name, onValueChange = { name = it },
-                    label = { Text("Nama kategori") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)
-                )
+                AppTextField(name, { name = it }, "Nama kategori")
                 for (rowIcons in CategoryIconChoices.chunked(5)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (choice in rowIcons) {
@@ -647,7 +731,7 @@ fun NewCategoryDialog(
                                     .size(44.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(
-                                        if (choice == icon) PrimaryPurple.copy(alpha = 0.2f)
+                                        if (choice == icon) LavenderDeep
                                         else Color(0xFFEEF0F7)
                                     )
                                     .clickable { icon = choice },
@@ -670,7 +754,7 @@ fun NewCategoryDialog(
                         onCreated(id)
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
+                colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
             ) { Text("Simpan") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
@@ -690,13 +774,16 @@ private fun CalculatorDialog(onDismiss: () -> Unit, onResult: (Long) -> Unit) {
     )
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Kalkulator") },
+        shape = RoundedCornerShape(24.dp),
+        containerColor = Color.White,
+        title = { Text("Kalkulator", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = expression, onValueChange = { expression = it },
                     label = { Text("Contoh: 25000+15000×2") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)
+                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+                    colors = appFieldColors()
                 )
                 val preview = evalExpression(expression)
                 Text(
@@ -707,8 +794,20 @@ private fun CalculatorDialog(onDismiss: () -> Unit, onResult: (Long) -> Unit) {
                 for (rowKeys in keys) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (key in rowKeys) {
-                            OutlinedButton(
-                                onClick = {
+                            val isOperator = key in listOf("÷", "×", "-", "+", "=", "C", "⌫")
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        when {
+                                            key == "=" -> PrimaryIndigo
+                                            isOperator -> LavenderSurface
+                                            else -> Color(0xFFF7F8FC)
+                                        }
+                                    )
+                                    .clickable {
                                     error = null
                                     when (key) {
                                         "C" -> expression = ""
@@ -721,10 +820,18 @@ private fun CalculatorDialog(onDismiss: () -> Unit, onResult: (Long) -> Unit) {
                                         }
                                         else -> expression += key
                                     }
-                                },
-                                modifier = Modifier.weight(1f).height(48.dp),
-                                shape = RoundedCornerShape(12.dp)
-                            ) { Text(key, fontSize = 16.sp, color = InkColor) }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    key, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                                    color = when {
+                                        key == "=" -> Color.White
+                                        isOperator -> PrimaryIndigo
+                                        else -> InkColor
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -738,7 +845,7 @@ private fun CalculatorDialog(onDismiss: () -> Unit, onResult: (Long) -> Unit) {
                     if (value == null || value <= 0) error = "Hitungan tidak valid."
                     else onResult(kotlin.math.round(value).toLong())
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
+                colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
             ) { Text("Pakai") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
@@ -811,11 +918,7 @@ private fun TransferForm(controller: Controller, existing: Tx?, onClose: () -> U
                             }
                         }
                         AmountField(digits, { digits = it }, "Jumlah")
-                        OutlinedTextField(
-                            value = description, onValueChange = { description = it },
-                            label = { Text("Deskripsi (opsional)") }, singleLine = true,
-                            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)
-                        )
+                        AppTextField(description, { description = it }, "Deskripsi (opsional)")
                         DateField(date) { date = it }
                         Text(
                             "Pindah saldo tidak mengubah total saldo dan tidak dihitung pemasukan/pengeluaran.",
@@ -853,7 +956,8 @@ private fun TransferForm(controller: Controller, existing: Tx?, onClose: () -> U
         }
         if (snap.wallets.size >= 2) {
             Column(modifier = Modifier.padding(20.dp)) {
-                Button(
+                GradientButton(
+                    text = "Simpan Pindah Saldo",
                     onClick = {
                         val amount = parseAmount(digits) ?: 0L
                         when {
@@ -879,11 +983,8 @@ private fun TransferForm(controller: Controller, existing: Tx?, onClose: () -> U
                                 onClose()
                             }
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
-                ) { Text("Simpan", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+                    }
+                )
             }
         }
     }

@@ -1,7 +1,9 @@
 package tech.minaverse.uangku
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,19 +12,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,11 +37,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 
@@ -45,6 +51,8 @@ import java.time.YearMonth
 fun HomeScreen(
     controller: Controller,
     onAddTx: (TxType) -> Unit,
+    onTransfer: () -> Unit,
+    onOpenBudget: () -> Unit,
     onSeeAllTransactions: () -> Unit,
     onEditTx: (Long) -> Unit
 ) {
@@ -72,16 +80,25 @@ fun HomeScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        item { Spacer(Modifier.height(8.dp)) }
+        item { Spacer(Modifier.height(6.dp)) }
         item {
-            Column {
-                Text("$greeting,", color = MutedColor, fontSize = 14.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AvatarCircle(snap.userName, size = 52)
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("$greeting 👋", color = MutedColor, fontSize = 13.sp)
+                    Text(
+                        snap.userName, fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold, color = InkColor,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Text(
-                    "${snap.userName} 👋", fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold, color = InkColor
+                    formatWeekdayDate(LocalDate.now()),
+                    color = MutedColor, fontSize = 11.sp
                 )
             }
         }
@@ -89,83 +106,173 @@ fun HomeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Brush.linearGradient(listOf(PrimaryBlue, PrimaryPurple)))
-                    .padding(20.dp)
+                    .shadow(16.dp, RoundedCornerShape(28.dp))
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(PrimaryGradient)
+                    .padding(22.dp)
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(170.dp)
+                        .offset(x = 130.dp, y = (-70).dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.10f))
+                )
+                Box(
+                    modifier = Modifier
+                        .size(110.dp)
+                        .offset(x = 210.dp, y = 60.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.08f))
+                )
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Total Saldo", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
-                        Spacer(Modifier.size(8.dp))
                         Text(
-                            if (hideBalance) "🙈" else "👁️", fontSize = 16.sp,
-                            modifier = Modifier.clickable { hideBalance = !hideBalance }.padding(4.dp)
+                            "Total Saldo", color = Color.White.copy(alpha = 0.85f),
+                            fontSize = 14.sp, fontWeight = FontWeight.Medium
                         )
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.20f))
+                                .clickable { hideBalance = !hideBalance }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(if (hideBalance) "🙈" else "👁️", fontSize = 14.sp)
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.20f))
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                "💜 UangKu", color = Color.White,
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
-                        if (hideBalance) "Rp •••••••" else formatRupiah(snap.totalBalance),
-                        color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold
+                        if (hideBalance) "Rp ••••••••" else formatRupiah(snap.totalBalance),
+                        color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     val netText = when {
                         hideBalance -> "Arus kas bulan ini tersembunyi"
                         monthNet >= 0 -> "▲ ${formatRupiah(monthNet)} bulan ini"
                         else -> "▼ ${formatRupiah(-monthNet)} bulan ini"
                     }
-                    Text(netText, color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
+                    Text(netText, color = Color.White.copy(alpha = 0.92f), fontSize = 13.sp)
+                    Spacer(Modifier.height(18.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        BalanceMiniStat(
+                            label = "↙ Pemasukan",
+                            value = if (hideBalance) "Rp ••••••" else formatRupiah(monthIncome),
+                            modifier = Modifier.weight(1f)
+                        )
+                        BalanceMiniStat(
+                            label = "↗ Pengeluaran",
+                            value = if (hideBalance) "Rp ••••••" else formatRupiah(monthExpense),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = { onAddTx(TxType.INCOME) },
-                    modifier = Modifier.weight(1f).height(50.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = IncomeGreen)
-                ) { Text("↙ Pemasukan", fontWeight = FontWeight.Bold) }
-                Button(
-                    onClick = { onAddTx(TxType.EXPENSE) },
-                    modifier = Modifier.weight(1f).height(50.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ExpenseRed)
-                ) { Text("↗ Pengeluaran", fontWeight = FontWeight.Bold) }
+            AppCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceAround
+                ) {
+                    QuickAction("↗", "Pengeluaran", ExpenseSoft) { onAddTx(TxType.EXPENSE) }
+                    QuickAction("↙", "Pemasukan", IncomeSoft) { onAddTx(TxType.INCOME) }
+                    QuickAction("🔁", "Pindah Saldo", LavenderSurface) { onTransfer() }
+                    QuickAction("🎯", "Budget", WarningSoft) { onOpenBudget() }
+                }
             }
         }
         item {
-            AppCard {
+            Column {
                 SectionTitle("Dompet Saya", "+ Tambah") { showAddWallet = true }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
                 if (snap.wallets.isEmpty()) {
-                    EmptyState("👛", "Belum ada dompet", "Tambahkan dompet pertamamu ya.")
+                    AppCard {
+                        EmptyState(
+                            "👛", "Belum ada dompet", "Tambahkan dompet pertamamu ya.",
+                            ctaText = "+ Tambah Dompet"
+                        ) { showAddWallet = true }
+                    }
                 } else {
-                    for (wallet in snap.wallets) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { walletDialog = wallet }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        snap.wallets.forEachIndexed { index, wallet ->
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(PrimaryPurple.copy(alpha = 0.12f)),
-                                contentAlignment = Alignment.Center
-                            ) { Text(wallet.icon, fontSize = 20.sp) }
-                            Spacer(Modifier.size(12.dp))
-                            Text(
-                                wallet.name, modifier = Modifier.weight(1f),
-                                fontWeight = FontWeight.SemiBold, color = InkColor
-                            )
-                            Text(
-                                if (hideBalance) "Rp ••••••"
-                                else formatRupiah(snap.walletBalance(wallet.id)),
-                                fontWeight = FontWeight.Bold, color = InkColor
-                            )
-                            Text("  ›", color = MutedColor, fontSize = 18.sp)
+                                    .width(208.dp)
+                                    .shadow(8.dp, RoundedCornerShape(24.dp))
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(WalletGradients[index % WalletGradients.size])
+                                    .clickable { walletDialog = wallet }
+                                    .padding(18.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(90.dp)
+                                        .offset(x = 120.dp, y = (-40).dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.12f))
+                                )
+                                Column {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(42.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.White.copy(alpha = 0.24f)),
+                                            contentAlignment = Alignment.Center
+                                        ) { Text(wallet.icon, fontSize = 20.sp) }
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(
+                                            wallet.name, color = Color.White,
+                                            fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Spacer(Modifier.height(16.dp))
+                                    Text(
+                                        "Saldo",
+                                        color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp
+                                    )
+                                    Text(
+                                        if (hideBalance) "Rp ••••••"
+                                        else formatRupiah(snap.walletBalance(wallet.id)),
+                                        color = Color.White, fontWeight = FontWeight.Bold,
+                                        fontSize = 19.sp, maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(120.dp)
+                                .height(128.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(Color.White)
+                                .border(1.dp, BorderColor, RoundedCornerShape(24.dp))
+                                .clickable { showAddWallet = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("+", fontSize = 30.sp, color = PrimaryIndigo, fontWeight = FontWeight.Bold)
+                                Text("Tambah", color = MutedColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                 }
@@ -174,9 +281,13 @@ fun HomeScreen(
         item {
             AppCard {
                 SectionTitle("Pengeluaran ${formatMonth(currentYm)}")
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
                 if (expenseByCategory.isEmpty()) {
-                    EmptyState("🌱", "Belum ada pengeluaran bulan ini", "Catatan pertamamu akan muncul di sini.")
+                    EmptyState(
+                        "🌱", "Belum ada pengeluaran bulan ini",
+                        "Catatan pertamamu akan muncul di sini.",
+                        ctaText = "Catat Pengeluaran"
+                    ) { onAddTx(TxType.EXPENSE) }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(contentAlignment = Alignment.Center) {
@@ -188,15 +299,15 @@ fun HomeScreen(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
                                     if (hideBalance) "Rp •••" else formatRupiah(monthExpense),
-                                    fontWeight = FontWeight.Bold, color = InkColor, fontSize = 15.sp
+                                    fontWeight = FontWeight.Bold, color = InkColor, fontSize = 14.sp
                                 )
                                 Text("Total Keluar", color = MutedColor, fontSize = 11.sp)
                             }
                         }
-                        Spacer(Modifier.size(16.dp))
+                        Spacer(Modifier.width(18.dp))
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             for ((categoryId, total) in expenseByCategory.take(5)) {
                                 val percent = if (monthExpense > 0)
@@ -208,13 +319,23 @@ fun HomeScreen(
                                             .clip(CircleShape)
                                             .background(categoryColor(categoryId))
                                     )
-                                    Spacer(Modifier.size(8.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            snap.category(categoryId)?.name ?: "Lainnya",
+                                            fontSize = 13.sp, color = InkColor, maxLines = 1,
+                                            fontWeight = FontWeight.Medium,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            if (hideBalance) "Rp ••••••" else formatRupiah(total),
+                                            fontSize = 11.sp, color = MutedColor
+                                        )
+                                    }
                                     Text(
-                                        snap.category(categoryId)?.name ?: "Lainnya",
-                                        modifier = Modifier.weight(1f),
-                                        fontSize = 13.sp, color = InkColor, maxLines = 1
+                                        "$percent%", fontSize = 13.sp, color = InkColor,
+                                        fontWeight = FontWeight.Bold
                                     )
-                                    Text("$percent%", fontSize = 13.sp, color = MutedColor)
                                 }
                             }
                         }
@@ -225,17 +346,24 @@ fun HomeScreen(
         item {
             AppCard {
                 SectionTitle("Transaksi Terakhir", "Lihat Semua") { onSeeAllTransactions() }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
                 if (snap.transactions.isEmpty()) {
-                    EmptyState("🧾", "Belum ada transaksi", "Yuk mulai catat keuanganmu.")
+                    EmptyState(
+                        "🧾", "Belum ada transaksi", "Yuk mulai catat keuanganmu.",
+                        ctaText = "+ Catat Transaksi"
+                    ) { onAddTx(TxType.EXPENSE) }
                 } else {
-                    for (tx in snap.transactions.take(5)) {
+                    val latest = snap.transactions.take(5)
+                    latest.forEachIndexed { index, tx ->
                         TxRow(snap, tx) { onEditTx(tx.id) }
+                        if (index < latest.lastIndex) {
+                            HorizontalDivider(color = BorderColor.copy(alpha = 0.7f))
+                        }
                     }
                 }
             }
         }
-        item { Spacer(Modifier.height(8.dp)) }
+        item { Spacer(Modifier.height(4.dp)) }
     }
 
     if (showAddWallet) {
@@ -243,6 +371,25 @@ fun HomeScreen(
     }
     walletDialog?.let { wallet ->
         WalletDialog(controller, wallet = wallet) { walletDialog = null }
+    }
+}
+
+@Composable
+private fun BalanceMiniStat(label: String, value: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.16f))
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+    ) {
+        Column {
+            Text(label, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+            Spacer(Modifier.height(3.dp))
+            Text(
+                value, color = Color.White, fontWeight = FontWeight.Bold,
+                fontSize = 15.sp, maxLines = 1
+            )
+        }
     }
 }
 
@@ -258,14 +405,12 @@ fun WalletDialog(controller: Controller, wallet: Wallet?, onDismiss: () -> Unit)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (wallet == null) "Tambah Dompet" else "Edit Dompet") },
+        shape = RoundedCornerShape(24.dp),
+        containerColor = Color.White,
+        title = { Text(if (wallet == null) "Tambah Dompet" else "Edit Dompet", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = name, onValueChange = { name = it },
-                    label = { Text("Nama dompet") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)
-                )
+                AppTextField(name, { name = it }, "Nama dompet")
                 IconPicker(selected = icon, choices = WalletIcons) { icon = it }
                 AmountField(
                     digits = initialDigits, onDigitsChange = { initialDigits = it },
@@ -279,7 +424,8 @@ fun WalletDialog(controller: Controller, wallet: Wallet?, onDismiss: () -> Unit)
                         }
                     } else {
                         Text(
-                            "Hapus dompet ini? Dompet yang sudah punya transaksi tidak bisa dihapus.",
+                            "Hapus dompet ini? Dompet yang sudah punya transaksi tidak bisa dihapus, " +
+                                "dan transaksi berulang dari dompet ini ikut terhapus.",
                             fontSize = 13.sp, color = InkColor
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -314,7 +460,8 @@ fun WalletDialog(controller: Controller, wallet: Wallet?, onDismiss: () -> Unit)
                         onDismiss()
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
             ) { Text("Simpan") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
@@ -338,14 +485,18 @@ fun BudgetScreen(controller: Controller) {
     var showAddCategory by remember { mutableStateOf(false) }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        item { Spacer(Modifier.height(8.dp)) }
+        item { Spacer(Modifier.height(6.dp)) }
         item {
             Column {
-                Text("Budget", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = InkColor)
-                Text(formatMonth(currentYm), color = MutedColor, fontSize = 14.sp)
+                Text("Budget", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = InkColor)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "Batas pengeluaran ${formatMonth(currentYm)}",
+                    color = MutedColor, fontSize = 14.sp
+                )
             }
         }
         item {
@@ -354,52 +505,153 @@ fun BudgetScreen(controller: Controller) {
                     editTarget = -1L
                     showEdit = true
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
                 if (totalBudget == null) {
-                    EmptyState("🎯", "Belum ada budget bulanan", "Atur batas pengeluaran bulan ini biar lebih terkendali.")
+                    EmptyState(
+                        "🎯", "Belum ada budget bulanan",
+                        "Atur batas pengeluaran bulan ini biar lebih terkendali.",
+                        ctaText = "Atur Budget"
+                    ) {
+                        editTarget = -1L
+                        showEdit = true
+                    }
                 } else {
-                    BudgetProgress(spent = totalSpent, limit = totalBudget.limit)
+                    val fraction = if (totalBudget.limit > 0)
+                        totalSpent.toFloat() / totalBudget.limit.toFloat() else 0f
+                    val ringColor = budgetColor(fraction)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(contentAlignment = Alignment.Center) {
+                            DonutChart(
+                                slices = listOf(totalSpent to ringColor),
+                                sizeDp = 124
+                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    "${(fraction * 100).toInt()}%",
+                                    fontWeight = FontWeight.Bold, color = InkColor, fontSize = 20.sp
+                                )
+                                Text("terpakai", color = MutedColor, fontSize = 11.sp)
+                            }
+                        }
+                        Spacer(Modifier.width(18.dp))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            BudgetStatLine("Terpakai", formatRupiah(totalSpent), InkColor)
+                            BudgetStatLine("Batas budget", formatRupiah(totalBudget.limit), InkColor)
+                            if (fraction >= 1f) {
+                                BudgetStatLine(
+                                    "Melebihi budget",
+                                    formatRupiah(totalSpent - totalBudget.limit), ExpenseRed
+                                )
+                            } else {
+                                BudgetStatLine(
+                                    "Sisa budget",
+                                    formatRupiah(totalBudget.limit - totalSpent), IncomeGreen
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    AppProgressBar(fraction, ringColor, height = 12)
+                    BudgetHint(spent = totalSpent, limit = totalBudget.limit)
                 }
             }
         }
         item {
-            AppCard {
-                SectionTitle("Budget per Kategori", "+ Tambah") { showAddCategory = true }
-                Spacer(Modifier.height(8.dp))
-                if (categoryBudgets.isEmpty()) {
-                    EmptyState("📊", "Belum ada budget kategori", "Misalnya batasi Makan & Minum per bulan.")
-                } else {
-                    for (budget in categoryBudgets) {
-                        val category = snap.category(budget.categoryId)
-                        val spent = monthExpenses
-                            .filter { it.categoryId == budget.categoryId }
-                            .sumOf { it.amount }
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    editTarget = budget.categoryId
-                                    showEdit = true
-                                }
-                                .padding(vertical = 8.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                CategoryIcon(category?.icon ?: "📦", budget.categoryId, size = 36)
-                                Spacer(Modifier.size(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Budget per Kategori", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = InkColor)
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(LavenderSurface)
+                        .clickable { showAddCategory = true }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text("+ Tambah", color = PrimaryIndigo, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        if (categoryBudgets.isEmpty()) {
+            item {
+                AppCard {
+                    EmptyState(
+                        "📊", "Belum ada budget kategori",
+                        "Misalnya batasi Makan & Minum per bulan.",
+                        ctaText = "+ Tambah Budget Kategori"
+                    ) { showAddCategory = true }
+                }
+            }
+        } else {
+            for (budget in categoryBudgets) {
+                item(key = "budget-${budget.id}") {
+                    val category = snap.category(budget.categoryId)
+                    val spent = monthExpenses
+                        .filter { it.categoryId == budget.categoryId }
+                        .sumOf { it.amount }
+                    val fraction = if (budget.limit > 0)
+                        spent.toFloat() / budget.limit.toFloat() else 0f
+                    val barColor = budgetColor(fraction)
+                    AppCard(
+                        modifier = Modifier.clickable {
+                            editTarget = budget.categoryId
+                            showEdit = true
+                        }
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CategoryIcon(category?.icon ?: "📦", budget.categoryId, size = 44)
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     category?.name ?: "Lainnya",
-                                    modifier = Modifier.weight(1f),
-                                    fontWeight = FontWeight.SemiBold, color = InkColor
+                                    fontWeight = FontWeight.SemiBold, color = InkColor,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    "${formatRupiah(spent)} dari ${formatRupiah(budget.limit)}",
+                                    color = MutedColor, fontSize = 12.sp
                                 )
                             }
-                            Spacer(Modifier.height(8.dp))
-                            BudgetProgress(spent = spent, limit = budget.limit)
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(barColor.copy(alpha = 0.13f))
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    "${(fraction * 100).toInt()}%",
+                                    color = barColor, fontWeight = FontWeight.Bold, fontSize = 12.sp
+                                )
+                            }
                         }
+                        Spacer(Modifier.height(12.dp))
+                        AppProgressBar(fraction, barColor)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            when {
+                                fraction >= 1f ->
+                                    "⚠️ Melebihi budget ${formatRupiah(spent - budget.limit)}"
+                                fraction >= 0.8f ->
+                                    "Hampir habis, sisa ${formatRupiah(budget.limit - spent)}"
+                                else -> "Sisa ${formatRupiah(budget.limit - spent)} lagi bulan ini"
+                            },
+                            color = when {
+                                fraction >= 1f -> ExpenseRed
+                                fraction >= 0.8f -> WarningOrange
+                                else -> MutedColor
+                            },
+                            fontSize = 12.sp
+                        )
                     }
                 }
             }
         }
-        item { Spacer(Modifier.height(8.dp)) }
+        item { Spacer(Modifier.height(4.dp)) }
     }
 
     if (showAddCategory) {
@@ -409,7 +661,9 @@ fun BudgetScreen(controller: Controller) {
         }
         AlertDialog(
             onDismissRequest = { showAddCategory = false },
-            title = { Text("Pilih Kategori") },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = Color.White,
+            title = { Text("Pilih Kategori", fontWeight = FontWeight.Bold) },
             text = {
                 if (available.isEmpty()) {
                     Text("Semua kategori pengeluaran sudah punya budget.", color = MutedColor)
@@ -419,17 +673,20 @@ fun BudgetScreen(controller: Controller) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
                                     .clickable {
                                         editTarget = category.id
                                         showAddCategory = false
                                         showEdit = true
                                     }
-                                    .padding(vertical = 8.dp),
+                                    .padding(vertical = 8.dp, horizontal = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                CategoryIcon(category.icon, category.id, size = 36)
-                                Spacer(Modifier.size(10.dp))
+                                CategoryIcon(category.icon, category.id, size = 38)
+                                Spacer(Modifier.width(10.dp))
                                 Text(category.name, color = InkColor, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.weight(1f))
+                                Text("›", color = FaintColor, fontSize = 20.sp)
                             }
                         }
                     }
@@ -450,7 +707,9 @@ fun BudgetScreen(controller: Controller) {
         }
         AlertDialog(
             onDismissRequest = { showEdit = false },
-            title = { Text(title) },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = Color.White,
+            title = { Text(title, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     AmountField(digits, { digits = it }, "Batas per bulan")
@@ -467,7 +726,8 @@ fun BudgetScreen(controller: Controller) {
                         controller.reload()
                         showEdit = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
                 ) { Text("Simpan") }
             },
             dismissButton = { TextButton(onClick = { showEdit = false }) { Text("Batal") } }
@@ -475,53 +735,44 @@ fun BudgetScreen(controller: Controller) {
     }
 }
 
+private fun budgetColor(fraction: Float): Color = when {
+    fraction >= 1f -> ExpenseRed
+    fraction >= 0.8f -> WarningOrange
+    else -> PrimaryIndigo
+}
+
 @Composable
-private fun BudgetProgress(spent: Long, limit: Long) {
-    val fraction = if (limit > 0) (spent.toFloat() / limit.toFloat()) else 0f
-    val percent = (fraction * 100).toInt()
-    val barColor = when {
-        fraction >= 1f -> ExpenseRed
-        fraction >= 0.8f -> WarningOrange
-        else -> PrimaryPurple
-    }
+private fun BudgetStatLine(label: String, value: String, valueColor: Color) {
     Column {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
-        ) {
-            Column {
-                Text("Terpakai", color = MutedColor, fontSize = 12.sp)
-                Text(formatRupiah(spent), fontWeight = FontWeight.Bold, color = InkColor, fontSize = 17.sp)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("dari ${formatRupiah(limit)}", color = MutedColor, fontSize = 12.sp)
-                Text(
-                    "$percent%", fontWeight = FontWeight.Bold,
-                    color = barColor, fontSize = 15.sp
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        LinearProgressIndicator(
-            progress = { fraction.coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)),
-            color = barColor,
-            trackColor = Color(0xFFEEF0F7)
-        )
-        if (fraction >= 1f) {
-            Spacer(Modifier.height(6.dp))
+        Text(label, color = MutedColor, fontSize = 12.sp)
+        Text(value, fontWeight = FontWeight.Bold, color = valueColor, fontSize = 16.sp, maxLines = 1)
+    }
+}
+
+@Composable
+private fun BudgetHint(spent: Long, limit: Long) {
+    val fraction = if (limit > 0) spent.toFloat() / limit.toFloat() else 0f
+    when {
+        fraction >= 1f -> {
+            Spacer(Modifier.height(8.dp))
             Text(
                 "⚠️ Sudah melewati budget sebesar ${formatRupiah(spent - limit)}.",
                 color = ExpenseRed, fontSize = 12.sp
             )
-        } else if (fraction >= 0.8f) {
-            Spacer(Modifier.height(6.dp))
+        }
+        fraction >= 0.8f -> {
+            Spacer(Modifier.height(8.dp))
             Text(
                 "Hampir mencapai budget, sisa ${formatRupiah(limit - spent)}.",
                 color = WarningOrange, fontSize = 12.sp
             )
         }
+        else -> {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Masih aman, sisa ${formatRupiah(limit - spent)} untuk bulan ini.",
+                color = MutedColor, fontSize = 12.sp
+            )
+        }
     }
 }
-

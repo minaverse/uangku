@@ -2,6 +2,7 @@ package tech.minaverse.uangku
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,25 +13,30 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
@@ -38,18 +44,41 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-val BgColor = Color(0xFFF6F7FB)
-val InkColor = Color(0xFF1B1E2B)
-val MutedColor = Color(0xFF8A90A6)
-val PrimaryBlue = Color(0xFF4F7CFF)
-val PrimaryPurple = Color(0xFF7B5CFF)
-val IncomeGreen = Color(0xFF1FA971)
-val ExpenseRed = Color(0xFFE5534B)
+// ---------------- design tokens ----------------
+
+val BgColor = Color(0xFFF7F8FC)
+val InkColor = Color(0xFF171A2E)
+val MutedColor = Color(0xFF7C8299)
+val FaintColor = Color(0xFFA6ABC0)
+val BorderColor = Color(0xFFE7E9F4)
+val LavenderSurface = Color(0xFFEEF0FF)
+val LavenderDeep = Color(0xFFDFE3FF)
+val PrimaryBlue = Color(0xFF4F6BFF)
+val PrimaryIndigo = Color(0xFF5B5BD6)
+val PrimaryPurple = Color(0xFF7C5CFF)
+val IncomeGreen = Color(0xFF12A150)
+val IncomeSoft = Color(0xFFE4F6EC)
+val ExpenseRed = Color(0xFFE5484D)
+val ExpenseSoft = Color(0xFFFDECEC)
 val WarningOrange = Color(0xFFF59E0B)
+val WarningSoft = Color(0xFFFEF3DF)
+
+val PrimaryGradient = Brush.linearGradient(
+    listOf(Color(0xFF3E63DD), Color(0xFF5B5BD6), Color(0xFF8B5CF6))
+)
+
+val WalletGradients = listOf(
+    Brush.linearGradient(listOf(Color(0xFF4F6BFF), Color(0xFF7C5CFF))),
+    Brush.linearGradient(listOf(Color(0xFF0EA5A4), Color(0xFF22B8CF))),
+    Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFF97316))),
+    Brush.linearGradient(listOf(Color(0xFFEC6BAE), Color(0xFF8B5CF6))),
+    Brush.linearGradient(listOf(Color(0xFF12A150), Color(0xFF4ADE80))),
+    Brush.linearGradient(listOf(Color(0xFF334155), Color(0xFF64748B)))
+)
 
 val CategoryPalette = listOf(
-    Color(0xFF7B5CFF), Color(0xFF4F7CFF), Color(0xFF22B8CF), Color(0xFF1FA971),
-    Color(0xFFF59E0B), Color(0xFFE5534B), Color(0xFFEC6BAE), Color(0xFF94A3B8)
+    Color(0xFF7C5CFF), Color(0xFF4F6BFF), Color(0xFF22B8CF), Color(0xFF12A150),
+    Color(0xFFF59E0B), Color(0xFFE5484D), Color(0xFFEC6BAE), Color(0xFF94A3B8)
 )
 
 fun categoryColor(categoryId: Long?): Color =
@@ -79,9 +108,11 @@ fun formatSignedRupiah(tx: Tx): String = when (tx.type) {
 
 private val dateFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", idLocale)
 private val monthFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", idLocale)
+private val weekdayFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", idLocale)
 
 fun formatDate(date: LocalDate): String = date.format(dateFormatter)
 fun formatMonth(ym: YearMonth): String = ym.atDay(1).format(monthFormatter)
+fun formatWeekdayDate(date: LocalDate): String = date.format(weekdayFormatter)
 
 fun dayLabel(date: LocalDate): String {
     val today = LocalDate.now()
@@ -174,11 +205,12 @@ private class ExprParser(private val s: String) {
 fun AppCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        border = androidx.compose.foundation.BorderStroke(1.dp, BorderColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) { content() }
+        Column(modifier = Modifier.padding(20.dp)) { content() }
     }
 }
 
@@ -189,41 +221,180 @@ fun SectionTitle(title: String, actionText: String? = null, onAction: (() -> Uni
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = InkColor)
+        Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = InkColor)
         if (actionText != null && onAction != null) {
-            Text(
-                actionText, color = PrimaryBlue, fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clickable { onAction() }.padding(4.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(LavenderSurface)
+                    .clickable { onAction() }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    actionText, color = PrimaryIndigo, fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }
 
 @Composable
-fun CategoryIcon(icon: String, categoryId: Long?, size: Int = 44) {
+fun AvatarCircle(name: String, size: Int = 48, onGradient: Boolean = false) {
+    val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "U"
     Box(
         modifier = Modifier
             .size(size.dp)
             .clip(CircleShape)
-            .background(categoryColor(categoryId).copy(alpha = 0.15f)),
+            .then(
+                if (onGradient) Modifier.background(Color.White.copy(alpha = 0.22f))
+                else Modifier.background(PrimaryGradient)
+            ),
         contentAlignment = Alignment.Center
     ) {
-        Text(icon, fontSize = (size * 0.45f).sp)
+        Text(
+            initial, color = Color.White,
+            fontSize = (size * 0.42f).sp, fontWeight = FontWeight.Bold
+        )
     }
 }
 
 @Composable
-fun EmptyState(icon: String, title: String, subtitle: String) {
+fun CategoryIcon(icon: String, categoryId: Long?, size: Int = 46) {
+    Box(
+        modifier = Modifier
+            .size(size.dp)
+            .clip(RoundedCornerShape((size * 0.34f).dp))
+            .background(categoryColor(categoryId).copy(alpha = 0.14f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(icon, fontSize = (size * 0.44f).sp)
+    }
+}
+
+@Composable
+fun SoftIconCircle(icon: String, background: Color, size: Int = 44) {
+    Box(
+        modifier = Modifier.size(size.dp).clip(CircleShape).background(background),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(icon, fontSize = (size * 0.42f).sp)
+    }
+}
+
+@Composable
+fun EmptyState(
+    icon: String,
+    title: String,
+    subtitle: String,
+    ctaText: String? = null,
+    onCta: (() -> Unit)? = null
+) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(icon, fontSize = 40.sp)
-        Spacer(Modifier.height(8.dp))
+        Box(
+            modifier = Modifier.size(72.dp).clip(CircleShape).background(LavenderSurface),
+            contentAlignment = Alignment.Center
+        ) { Text(icon, fontSize = 34.sp) }
+        Spacer(Modifier.height(12.dp))
         Text(title, fontWeight = FontWeight.Bold, color = InkColor, textAlign = TextAlign.Center)
-        Text(subtitle, color = MutedColor, fontSize = 13.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(2.dp))
+        Text(
+            subtitle, color = MutedColor, fontSize = 13.sp, textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        if (ctaText != null && onCta != null) {
+            Spacer(Modifier.height(14.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(PrimaryGradient)
+                    .clickable { onCta() }
+                    .padding(horizontal = 20.dp, vertical = 10.dp)
+            ) {
+                Text(ctaText, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+        }
     }
+}
+
+@Composable
+fun GradientButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .shadow(if (enabled) 10.dp else 0.dp, RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(
+                if (enabled) PrimaryGradient
+                else Brush.linearGradient(listOf(FaintColor, FaintColor))
+            )
+            .clickable(enabled = enabled) { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+    }
+}
+
+@Composable
+fun SoftButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    textColor: Color = PrimaryIndigo
+) {
+    Box(
+        modifier = modifier
+            .height(50.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(LavenderSurface)
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = textColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+    }
+}
+
+@Composable
+fun appFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = PrimaryIndigo,
+    unfocusedBorderColor = BorderColor,
+    focusedContainerColor = Color.White,
+    unfocusedContainerColor = Color(0xFFFBFBFE),
+    focusedLabelColor = PrimaryIndigo,
+    unfocusedLabelColor = MutedColor,
+    cursorColor = PrimaryIndigo
+)
+
+@Composable
+fun AppTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        placeholder = if (placeholder != null) {
+            { Text(placeholder, color = FaintColor) }
+        } else null,
+        singleLine = true,
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = appFieldColors()
+    )
 }
 
 /** Amount text field that shows thousand separators while typing. Value is digits-only. */
@@ -243,52 +414,95 @@ fun AmountField(
             })
         },
         label = { Text(label) },
-        prefix = { Text("Rp ") },
+        prefix = { Text("Rp ", color = MutedColor, fontWeight = FontWeight.SemiBold) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = appFieldColors()
     )
 }
 
 @Composable
 fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val bg = if (selected) PrimaryPurple else Color(0xFFEEF0F7)
-    val fg = if (selected) Color.White else InkColor
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(bg)
+            .then(
+                if (selected) Modifier.background(PrimaryGradient)
+                else Modifier.background(Color.White).border(1.dp, BorderColor, RoundedCornerShape(50))
+            )
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 9.dp)
     ) {
-        Text(label, color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            label, color = if (selected) Color.White else InkColor,
+            fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+        )
     }
 }
 
-/** Donut chart: slices of (value, color); center label drawn by caller overlay if needed. */
 @Composable
-fun DonutChart(slices: List<Pair<Long, Color>>, modifier: Modifier = Modifier) {
+fun QuickAction(icon: String, label: String, background: Color, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier.clickable { onClick() }.padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier.size(58.dp).clip(CircleShape).background(background),
+            contentAlignment = Alignment.Center
+        ) { Text(icon, fontSize = 24.sp) }
+        Spacer(Modifier.height(6.dp))
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = InkColor)
+    }
+}
+
+/** Rounded progress bar with soft track. */
+@Composable
+fun AppProgressBar(fraction: Float, color: Color, height: Int = 10) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height.dp)
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xFFEEF0F7))
+    ) {
+        if (fraction > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction.coerceIn(0.02f, 1f))
+                    .height(height.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(color)
+            )
+        }
+    }
+}
+
+/** Donut chart: slices of (value, color) with small gaps between slices. */
+@Composable
+fun DonutChart(slices: List<Pair<Long, Color>>, modifier: Modifier = Modifier, sizeDp: Int = 150) {
     val total = slices.sumOf { it.first }.coerceAtLeast(1L)
-    Canvas(modifier = modifier.size(150.dp)) {
-        val stroke = 34f
-        val inset = stroke / 2f + 4f
+    Canvas(modifier = modifier.size(sizeDp.dp)) {
+        val stroke = size.minDimension * 0.20f
+        val inset = stroke / 2f + 2f
         val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
         val topLeft = Offset(inset, inset)
-        // background ring
         drawArc(
             color = Color(0xFFEEF0F7), startAngle = 0f, sweepAngle = 360f,
             useCenter = false, topLeft = topLeft, size = arcSize,
             style = Stroke(width = stroke, cap = StrokeCap.Butt)
         )
         var start = -90f
-        for ((value, color) in slices) {
-            if (value <= 0L) continue
+        val visible = slices.filter { it.first > 0L }
+        for ((value, color) in visible) {
             val sweep = (value.toFloat() / total.toFloat()) * 360f
+            val gap = if (visible.size > 1) 2.5f else 0f
             drawArc(
-                color = color, startAngle = start, sweepAngle = sweep,
+                color = color, startAngle = start + gap / 2f,
+                sweepAngle = (sweep - gap).coerceAtLeast(1f),
                 useCenter = false, topLeft = topLeft, size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Butt)
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
             )
             start += sweep
         }
@@ -312,25 +526,33 @@ fun TxRow(snapshot: Snapshot, tx: Tx, onClick: (() -> Unit)? = null) {
     }
     val amountColor = when (tx.type) {
         TxType.INCOME -> IncomeGreen
-        TxType.EXPENSE -> ExpenseRed
+        TxType.EXPENSE -> InkColor
         TxType.TRANSFER -> MutedColor
     }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
-            .padding(vertical = 8.dp),
+            .padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         CategoryIcon(
             icon = if (tx.type == TxType.TRANSFER) "🔁" else (category?.icon ?: "📦"),
             categoryId = tx.categoryId
         )
-        Spacer(Modifier.size(12.dp))
+        Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold, color = InkColor, fontSize = 15.sp)
-            Text(subtitle, color = MutedColor, fontSize = 12.sp, maxLines = 1)
+            Text(
+                title, fontWeight = FontWeight.SemiBold, color = InkColor, fontSize = 15.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(1.dp))
+            Text(
+                subtitle, color = MutedColor, fontSize = 12.sp, maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
+        Spacer(Modifier.width(8.dp))
         Text(
             formatSignedRupiah(tx), color = amountColor,
             fontWeight = FontWeight.Bold, fontSize = 15.sp
@@ -350,11 +572,14 @@ fun IconPicker(selected: String, choices: List<String>, onSelect: (String) -> Un
         for (icon in choices.take(8)) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(42.dp)
                     .clip(CircleShape)
                     .background(
-                        if (icon == selected) PrimaryPurple.copy(alpha = 0.2f)
-                        else Color(0xFFEEF0F7)
+                        if (icon == selected) LavenderDeep else Color(0xFFEEF0F7)
+                    )
+                    .then(
+                        if (icon == selected) Modifier.border(2.dp, PrimaryIndigo, CircleShape)
+                        else Modifier
                     )
                     .clickable { onSelect(icon) },
                 contentAlignment = Alignment.Center

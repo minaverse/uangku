@@ -17,13 +17,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -38,7 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -73,12 +72,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(
                 colorScheme = lightColorScheme(
-                    primary = PrimaryPurple,
+                    primary = PrimaryIndigo,
                     secondary = PrimaryBlue,
                     background = BgColor,
                     surface = Color.White,
                     onBackground = InkColor,
-                    onSurface = InkColor
+                    onSurface = InkColor,
+                    outline = BorderColor
                 )
             ) {
                 Surface(modifier = Modifier.fillMaxSize(), color = BgColor) {
@@ -95,7 +95,7 @@ fun UangKuApp(controller: Controller) {
     var unlocked by remember { mutableStateOf(false) }
 
     if (snap.pinHash != null && !unlocked) {
-        PinLockScreen(expectedHash = snap.pinHash, onUnlocked = { unlocked = true })
+        PinLockScreen(expectedHash = snap.pinHash, userName = snap.userName) { unlocked = true }
         return
     }
     if (!snap.onboarded) {
@@ -141,6 +141,8 @@ fun UangKuApp(controller: Controller) {
                     Tab.HOME -> HomeScreen(
                         controller = controller,
                         onAddTx = { overlay = Overlay.AddTx(it) },
+                        onTransfer = { overlay = Overlay.Transfer },
+                        onOpenBudget = { tab = Tab.BUDGET },
                         onSeeAllTransactions = { tab = Tab.TRANSACTIONS },
                         onEditTx = { overlay = Overlay.EditTx(it) }
                     )
@@ -158,29 +160,42 @@ fun UangKuApp(controller: Controller) {
 
 @Composable
 private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit) {
-    Surface(color = Color.White, shadowElevation = 8.dp) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceAround
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Surface(
+            color = Color.White,
+            shape = RoundedCornerShape(30.dp),
+            shadowElevation = 14.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, BorderColor),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            NavItem("🏠", "Home", tab == Tab.HOME) { onTab(Tab.HOME) }
-            NavItem("🧾", "Transaksi", tab == Tab.TRANSACTIONS) { onTab(Tab.TRANSACTIONS) }
-            Box(
+            Row(
                 modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(PrimaryBlue, PrimaryPurple)))
-                    .clickable { onAdd() },
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceAround
             ) {
-                Text("+", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                NavItem("🏠", "Home", tab == Tab.HOME) { onTab(Tab.HOME) }
+                NavItem("🧾", "Transaksi", tab == Tab.TRANSACTIONS) { onTab(Tab.TRANSACTIONS) }
+                Box(
+                    modifier = Modifier
+                        .size(58.dp)
+                        .shadow(12.dp, CircleShape)
+                        .clip(CircleShape)
+                        .background(PrimaryGradient)
+                        .clickable { onAdd() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("+", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                }
+                NavItem("📊", "Budget", tab == Tab.BUDGET) { onTab(Tab.BUDGET) }
+                NavItem("👤", "Profil", tab == Tab.PROFILE) { onTab(Tab.PROFILE) }
             }
-            NavItem("📊", "Budget", tab == Tab.BUDGET) { onTab(Tab.BUDGET) }
-            NavItem("👤", "Profil", tab == Tab.PROFILE) { onTab(Tab.PROFILE) }
         }
     }
 }
@@ -189,16 +204,17 @@ private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit) {
 private fun NavItem(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (selected) LavenderSurface else Color.Transparent)
             .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(icon, fontSize = 20.sp)
         Text(
             label, fontSize = 11.sp,
-            color = if (selected) PrimaryPurple else MutedColor,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+            color = if (selected) PrimaryIndigo else MutedColor,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
         )
     }
 }
@@ -214,80 +230,148 @@ private fun OnboardingScreen(controller: Controller) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+            .padding(horizontal = 20.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.Center
     ) {
-        Text("💜", fontSize = 48.sp)
-        Spacer(Modifier.height(12.dp))
-        Text("Selamat datang di UangKu", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = InkColor)
-        Text(
-            "Catat keuanganmu dengan tenang. Semua data tersimpan di HP ini saja, tanpa login dan tanpa internet.",
-            color = MutedColor, fontSize = 14.sp
-        )
-        Spacer(Modifier.height(24.dp))
-        OutlinedTextField(
-            value = name, onValueChange = { name = it },
-            label = { Text("Nama kamu") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)
-        )
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = walletName, onValueChange = { walletName = it },
-            label = { Text("Nama dompet pertama") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)
-        )
-        Spacer(Modifier.height(12.dp))
-        Text("Ikon dompet", color = MutedColor, fontSize = 13.sp)
-        Spacer(Modifier.height(6.dp))
-        IconPicker(selected = walletIcon, choices = WalletIcons) { walletIcon = it }
-        Spacer(Modifier.height(12.dp))
-        AmountField(
-            digits = initialDigits, onDigitsChange = { initialDigits = it },
-            label = "Saldo awal (opsional, tidak dihitung pemasukan)"
-        )
-        if (error != null) {
-            Spacer(Modifier.height(8.dp))
-            Text(error!!, color = ExpenseRed, fontSize = 13.sp)
-        }
-        Spacer(Modifier.height(24.dp))
-        Button(
-            onClick = {
-                when {
-                    name.isBlank() -> error = "Isi nama kamu dulu ya."
-                    walletName.isBlank() -> error = "Nama dompet tidak boleh kosong."
-                    else -> {
-                        controller.store.addWallet(
-                            walletName.trim(), walletIcon, parseAmount(initialDigits) ?: 0L
-                        )
-                        controller.store.setMeta("user_name", name.trim())
-                        controller.store.setMeta("onboarded", "1")
-                        controller.reload()
-                    }
-                }
-            },
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(PrimaryGradient)
+                .padding(24.dp)
         ) {
-            Text("Mulai", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Box(
+                modifier = Modifier
+                    .size(120.dp)
+                    .align(Alignment.TopEnd)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.10f))
+            )
+            Column {
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.White.copy(alpha = 0.22f)),
+                    contentAlignment = Alignment.Center
+                ) { Text("💜", fontSize = 32.sp) }
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    "Selamat datang di UangKu", fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold, color = Color.White
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Catat keuanganmu dengan tenang dan rapi, langsung dari HP ini.",
+                    color = Color.White.copy(alpha = 0.88f), fontSize = 14.sp
+                )
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OnboardingChip("🔒 Full offline")
+                    OnboardingChip("🚫 Tanpa login")
+                    OnboardingChip("📱 Data di HP ini")
+                }
+            }
         }
+        Spacer(Modifier.height(20.dp))
+        AppCard {
+            Text("Kenalan dulu yuk", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = InkColor)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Nama dan dompet pertamamu, setelah itu langsung bisa mencatat.",
+                color = MutedColor, fontSize = 13.sp
+            )
+            Spacer(Modifier.height(16.dp))
+            AppTextField(name, { name = it }, "Nama kamu")
+            Spacer(Modifier.height(12.dp))
+            AppTextField(walletName, { walletName = it }, "Nama dompet pertama")
+            Spacer(Modifier.height(14.dp))
+            Text("Ikon dompet", color = MutedColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            IconPicker(selected = walletIcon, choices = WalletIcons) { walletIcon = it }
+            Spacer(Modifier.height(14.dp))
+            AmountField(
+                digits = initialDigits, onDigitsChange = { initialDigits = it },
+                label = "Saldo awal (opsional, tidak dihitung pemasukan)"
+            )
+            if (error != null) {
+                Spacer(Modifier.height(10.dp))
+                Text(error!!, color = ExpenseRed, fontSize = 13.sp)
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        GradientButton("Mulai Sekarang", onClick = {
+            when {
+                name.isBlank() -> error = "Isi nama kamu dulu ya."
+                walletName.isBlank() -> error = "Nama dompet tidak boleh kosong."
+                else -> {
+                    controller.store.addWallet(
+                        walletName.trim(), walletIcon, parseAmount(initialDigits) ?: 0L
+                    )
+                    controller.store.setMeta("user_name", name.trim())
+                    controller.store.setMeta("onboarded", "1")
+                    controller.reload()
+                }
+            }
+        })
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "Semua data tersimpan di HP ini saja, tanpa internet.",
+            color = MutedColor, fontSize = 12.sp, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
 @Composable
-private fun PinLockScreen(expectedHash: String, onUnlocked: () -> Unit) {
+private fun OnboardingChip(text: String) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = 0.20f))
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Text(text, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun PinLockScreen(expectedHash: String, userName: String, onUnlocked: () -> Unit) {
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
+        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("🔒", fontSize = 48.sp)
-        Spacer(Modifier.height(12.dp))
-        Text("UangKu terkunci", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = InkColor)
-        Text("Masukkan PIN 4 digit kamu.", color = MutedColor, fontSize = 14.sp)
+        Box(
+            modifier = Modifier
+                .size(88.dp)
+                .shadow(14.dp, CircleShape)
+                .clip(CircleShape)
+                .background(PrimaryGradient),
+            contentAlignment = Alignment.Center
+        ) { Text("🔒", fontSize = 40.sp) }
+        Spacer(Modifier.height(20.dp))
+        Text(
+            if (userName.isNotBlank()) "Halo, $userName" else "UangKu terkunci",
+            fontSize = 24.sp, fontWeight = FontWeight.Bold, color = InkColor
+        )
+        Spacer(Modifier.height(4.dp))
+        Text("Masukkan PIN 4 digit untuk membuka UangKu.", color = MutedColor, fontSize = 14.sp)
+        Spacer(Modifier.height(24.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (i in 0 until 4) {
+                Box(
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(if (i < pin.length) PrimaryIndigo else LavenderDeep)
+                )
+            }
+        }
         Spacer(Modifier.height(24.dp))
         OutlinedTextField(
             value = pin,
@@ -307,10 +391,11 @@ private fun PinLockScreen(expectedHash: String, onUnlocked: () -> Unit) {
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp)
+            shape = RoundedCornerShape(16.dp),
+            colors = appFieldColors()
         )
         if (error != null) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Text(error!!, color = ExpenseRed, fontSize = 13.sp, textAlign = TextAlign.Center)
         }
     }
