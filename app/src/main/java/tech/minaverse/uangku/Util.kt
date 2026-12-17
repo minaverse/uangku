@@ -112,13 +112,23 @@ fun evalExpression(input: String): Double? {
 
     fun peek(): Char? = if (pos < s.length) s[pos] else null
 
-    fun parseExpr(): Double? {
-        var value = parseTerm() ?: return null
-        while (true) {
-            when (peek()) {
-                '+' -> { pos++; val rhs = parseTerm() ?: return null; value += rhs }
-                '-' -> { pos++; val rhs = parseTerm() ?: return null; value -= rhs }
-                else -> return value
+    fun parseFactor(): Double? {
+        return when (val ch = peek()) {
+            null -> null
+            '(' -> {
+                pos++
+                val value = parseExpr() ?: return null
+                if (peek() != ')') return null
+                pos++
+                value
+            }
+            '-' -> { pos++; val value = parseFactor() ?: return null; -value }
+            '+' -> { pos++; parseFactor() }
+            else -> {
+                if (!ch.isDigit()) return null
+                val start = pos
+                while (peek()?.isDigit() == true) pos++
+                s.substring(start, pos).toDoubleOrNull()
             }
         }
     }
@@ -139,23 +149,13 @@ fun evalExpression(input: String): Double? {
         }
     }
 
-    fun parseFactor(): Double? {
-        return when (val ch = peek()) {
-            null -> null
-            '(' -> {
-                pos++
-                val value = parseExpr() ?: return null
-                if (peek() != ')') return null
-                pos++
-                value
-            }
-            '-' -> { pos++; val value = parseFactor() ?: return null; -value }
-            '+' -> { pos++; parseFactor() }
-            else -> {
-                if (!ch.isDigit()) return null
-                val start = pos
-                while (peek()?.isDigit() == true) pos++
-                s.substring(start, pos).toDoubleOrNull()
+    fun parseExpr(): Double? {
+        var value = parseTerm() ?: return null
+        while (true) {
+            when (peek()) {
+                '+' -> { pos++; val rhs = parseTerm() ?: return null; value += rhs }
+                '-' -> { pos++; val rhs = parseTerm() ?: return null; value -= rhs }
+                else -> return value
             }
         }
     }
