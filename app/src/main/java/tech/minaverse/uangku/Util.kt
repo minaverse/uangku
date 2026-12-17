@@ -433,7 +433,9 @@ fun SoftButton(
 }
 
 @Composable
-fun appFieldColors() = OutlinedTextFieldDefaults.colors(
+fun appFieldColors(): androidx.compose.material3.TextFieldColors {
+    val p = LocalPalette.current
+    return OutlinedTextFieldDefaults.colors(
     focusedBorderColor = p.primary,
     unfocusedBorderColor = p.border,
     focusedContainerColor = p.inputBgFocused,
@@ -441,7 +443,8 @@ fun appFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedLabelColor = p.primary,
     unfocusedLabelColor = p.textSecondary,
     cursorColor = p.primary
-)
+    )
+}
 
 @Composable
 fun AppTextField(
@@ -451,7 +454,6 @@ fun AppTextField(
     modifier: Modifier = Modifier,
     placeholder: String? = null
 ) {
-    val p = LocalPalette.current
     val p = LocalPalette.current
     OutlinedTextField(
         value = value,
