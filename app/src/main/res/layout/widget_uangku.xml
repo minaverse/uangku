@@ -7,21 +7,23 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg">
 
-    <View
+    <ImageView
+        android:contentDescription="@null"
         android:layout_width="190dp"
         android:layout_height="190dp"
         android:layout_gravity="top|end"
         android:layout_marginTop="-80dp"
         android:layout_marginEnd="-50dp"
-        android:background="@drawable/widget_circle" />
+        android:src="@drawable/widget_circle" />
 
-    <View
+    <ImageView
+        android:contentDescription="@null"
         android:layout_width="120dp"
         android:layout_height="120dp"
         android:layout_gravity="bottom|end"
         android:layout_marginEnd="30dp"
         android:layout_marginBottom="-55dp"
-        android:background="@drawable/widget_circle" />
+        android:src="@drawable/widget_circle" />
 
     <LinearLayout
         android:layout_width="match_parent"
