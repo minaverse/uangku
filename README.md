@@ -18,16 +18,16 @@ Catat pemasukan dan pengeluaran, atur budget, kejar target tabungan, dan scan st
 
 </div>
 
-## 📱 Tampilan
+## Tampilan
 
-<p align="center">
-  <img src="docs/screenshots/p-home.png" width="200" alt="Home" />
-  <img src="docs/screenshots/p-report.png" width="200" alt="Report" />
-  <img src="docs/screenshots/p-goals.png" width="200" alt="Savings Goals" />
-  <img src="docs/screenshots/p-scan.png" width="200" alt="Scan Receipt" />
-</p>
+<table align="center"><tr>
+<td align="center"><img src="docs/screenshots/p-home.png" width="170" alt="Home" /></td>
+<td align="center"><img src="docs/screenshots/p-report.png" width="170" alt="Report" /></td>
+<td align="center"><img src="docs/screenshots/p-goals.png" width="170" alt="Savings Goals" /></td>
+<td align="center"><img src="docs/screenshots/p-scan.png" width="170" alt="Scan Receipt" /></td>
+</tr></table>
 
-## ✨ Fitur
+## Fitur
 
 - **Catat transaksi cepat** — tombol + membuka pilihan Tambah Manual, Scan Struk, atau Pindah Saldo; multi-transaksi dalam sekali simpan, kalkulator bawaan, dan transaksi berulang bulanan
 - **Scan struk lokal** — foto atau pilih gambar struk, total dan nama toko dibaca langsung di HP (ML Kit on-device), kamu periksa dulu sebelum disimpan
@@ -42,15 +42,15 @@ Catat pemasukan dan pengeluaran, atur budget, kejar target tabungan, dan scan st
 - **Kontak support** langsung dari aplikasi via Telegram [@bluuurina](https://t.me/bluuurina)
 - **Full offline tanpa login** — tidak ada izin internet, semua data tersimpan di HP kamu
 
-## ⬇️ Download
+## Download
 
 Unduh APK terbaru dari halaman Release:
 
-**[👉 Download UangKu v0.4.0](https://github.com/minaverse/uangku/releases/latest)**
+**[Download UangKu v0.4.0](https://github.com/minaverse/uangku/releases/latest)**
 
 Syarat: **Android 14 ke atas**. Install langsung menimpa versi sebelumnya, data tetap aman.
 
-## 🛠️ Teknologi
+## Teknologi
 
 - Kotlin + Jetpack Compose (Material 3)
 - SQLite lokal, tanpa backend, tanpa akun
@@ -58,7 +58,7 @@ Syarat: **Android 14 ke atas**. Install langsung menimpa versi sebelumnya, data 
 - Font [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans) (SIL Open Font License 1.1)
 - Build via GitHub Actions
 
-## 🔒 Privasi
+## Privasi
 
 UangKu tidak meminta izin internet sama sekali. Data keuanganmu tidak pernah meninggalkan HP, kecuali file backup yang kamu ekspor sendiri.
 
@@ -66,6 +66,6 @@ UangKu tidak meminta izin internet sama sekali. Data keuanganmu tidak pernah men
 
 <div align="center">
 
-Dibuat dengan 💜 oleh [minaverse](https://github.com/minaverse)
+Dibuat oleh [minaverse](https://github.com/minaverse)
 
 </div>
