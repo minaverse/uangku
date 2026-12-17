@@ -40,4 +40,5 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     // Bundled (offline) ML Kit text recognition for receipt scanning.
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("androidx.core:core-splashscreen:1.0.1")
 }

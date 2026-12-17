@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.UangKu" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.UangKu.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#FFFFFF</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/uangku_splash_light</item>
+        <item name="postSplashScreenTheme">@style/Theme.UangKu</item>
+    </style>
+</resources>

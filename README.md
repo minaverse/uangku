@@ -1,6 +1,8 @@
 <div align="center">
 
-# 💜 UangKu
+<img src="docs/logo.png" width="120" alt="UangKu logo" />
+
+# UangKu
 
 **Aplikasi money tracker Android yang full offline, tanpa login, tanpa iklan.**
 Catat pemasukan dan pengeluaran, atur budget, kejar target tabungan, dan scan struk langsung di HP kamu.

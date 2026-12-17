@@ -16,7 +16,9 @@
         android:allowBackup="true"
         android:label="UangKu"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:icon="@mipmap/uangku_launcher"
+        android:roundIcon="@mipmap/uangku_launcher_round"
+        android:theme="@style/Theme.UangKu.Splash">
         <activity
             android:name=".MainActivity"
             android:exported="true"
