@@ -90,7 +90,7 @@ fun HomeScreen(
     LaunchedEffect(Unit) { entered = true }
     val animatedBalance by animateFloatAsState(
         targetValue = if (entered) snap.totalBalance.toFloat() else 0f,
-        animationSpec = tween(900),
+        animationSpec = tween(350),
         label = "balanceCountUp"
     )
     // Float loses precision on large balances; snap to the exact total
@@ -100,7 +100,7 @@ fun HomeScreen(
         else animatedBalance.toLong()
     val donutProgress by animateFloatAsState(
         targetValue = if (entered) 1f else 0f,
-        animationSpec = tween(850),
+        animationSpec = tween(400),
         label = "donutSweep"
     )
 
@@ -831,7 +831,7 @@ fun BudgetScreen(controller: Controller, onClose: () -> Unit, onOpenChallenges: 
                     val ringColor = budgetColor(fraction, p)
                     val animatedFraction by animateFloatAsState(
                         targetValue = fraction.coerceIn(0f, 1f),
-                        animationSpec = tween(750),
+                        animationSpec = tween(400),
                         label = "budgetProgress"
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -957,7 +957,7 @@ fun BudgetScreen(controller: Controller, onClose: () -> Unit, onOpenChallenges: 
                         Spacer(Modifier.height(12.dp))
                         val animatedBar by animateFloatAsState(
                             targetValue = fraction.coerceIn(0f, 1f),
-                            animationSpec = tween(750),
+                            animationSpec = tween(400),
                             label = "categoryBudgetProgress"
                         )
                         AppProgressBar(animatedBar, barColor)

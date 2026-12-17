@@ -237,9 +237,9 @@ fun UangKuApp(controller: Controller) {
                 transitionSpec = {
                     // Overlays slide in from the right, back out to the right.
                     val opening = targetState != Overlay.None
-                    (fadeIn(tween(220)) + slideInHorizontally(tween(220)) {
+                    (fadeIn(tween(180)) + slideInHorizontally(tween(180)) {
                         if (opening) it / 10 else -it / 10
-                    }) togetherWith (fadeOut(tween(180)) + slideOutHorizontally(tween(180)) {
+                    }) togetherWith (fadeOut(tween(140)) + slideOutHorizontally(tween(140)) {
                         if (opening) -it / 10 else it / 10
                     })
                 },
@@ -292,9 +292,9 @@ fun UangKuApp(controller: Controller) {
                         transitionSpec = {
                             val direction =
                                 if (targetState.ordinal >= initialState.ordinal) 1 else -1
-                            (fadeIn(tween(200)) + slideInHorizontally(tween(200)) {
+                            (fadeIn(tween(180)) + slideInHorizontally(tween(180)) {
                                 direction * it / 12
-                            }) togetherWith (fadeOut(tween(160)) + slideOutHorizontally(tween(160)) {
+                            }) togetherWith (fadeOut(tween(140)) + slideOutHorizontally(tween(140)) {
                                 -direction * it / 12
                             })
                         },
@@ -421,7 +421,7 @@ fun Modifier.pressScale(source: MutableInteractionSource): Modifier {
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = tween(120),
+        animationSpec = tween(90),
         label = "pressScale"
     )
     return this.graphicsLayer {
@@ -438,8 +438,8 @@ fun Modifier.staggerIn(index: Int): Modifier {
     val progress by animateFloatAsState(
         targetValue = if (shown) 1f else 0f,
         animationSpec = tween(
-            durationMillis = 380,
-            delayMillis = index.coerceIn(0, 8) * 60
+            durationMillis = 150,
+            delayMillis = index.coerceIn(0, 7) * 20
         ),
         label = "staggerIn"
     )
