@@ -29,16 +29,17 @@ Catat pemasukan dan pengeluaran, atur budget, kejar target tabungan, dan scan st
 
 ## ✨ Fitur
 
-- **Catat transaksi cepat** — pemasukan, pengeluaran, pindah saldo antar dompet, multi-transaksi dalam sekali simpan, kalkulator bawaan, dan transaksi berulang bulanan
+- **Catat transaksi cepat** — tombol + membuka pilihan Tambah Manual, Scan Struk, atau Pindah Saldo; multi-transaksi dalam sekali simpan, kalkulator bawaan, dan transaksi berulang bulanan
 - **Scan struk lokal** — foto atau pilih gambar struk, total dan nama toko dibaca langsung di HP (ML Kit on-device), kamu periksa dulu sebelum disimpan
 - **Laporan keuangan** — periode Bulan/Kuartal/Tahun, perbandingan periode sebelumnya, grafik arus kas 6 bulan, pengeluaran terbesar, insight lokal, ekspor CSV
 - **Budget** — batas bulanan total dan per kategori dengan progress bar dan peringatan saat mendekati batas
 - **Target Tabungan** — bikin goal, setor dan tarik dari dompet, progress dan estimasi waktu tercapai
 - **Budgeting Challenge** — tantangan hemat mingguan/bulanan untuk kategori yang boros
 - **Pengingat harian** — notifikasi lembut buat mencatat transaksi, jam bisa diatur
-- **Widget layar utama** — saldo dan pengeluaran bulan ini sekilas pandang
+- **Widget layar utama** — kartu Total Saldo seperti di Home: saldo, perubahan bulan ini, pemasukan, dan pengeluaran sekilas pandang
 - **Bahasa Indonesia / English** dan **tampilan Terang / Gelap / mengikuti Sistem**
-- **Kunci aplikasi** dengan PIN, sembunyikan saldo, backup dan restore data lokal (JSON)
+- **Kunci aplikasi** dengan PIN, sembunyikan saldo (menetap sampai kamu tampilkan lagi), backup dan restore data lokal (JSON)
+- **Kontak support** langsung dari aplikasi via Telegram [@bluuurina](https://t.me/bluuurina)
 - **Full offline tanpa login** — tidak ada izin internet, semua data tersimpan di HP kamu
 
 ## ⬇️ Download
