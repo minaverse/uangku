@@ -12,9 +12,10 @@ import java.time.YearMonth
 import java.util.Locale
 
 /**
- * Home-screen widget: total balance, this month's expense, and today's date.
- * Reads the local database via [Store.snapshot]; tapping opens the app.
- * Fully offline.
+ * Home-screen widget: the Home purple Total Saldo card — total balance,
+ * net change this month, and income/expense pills. Reads the local
+ * database via [Store.snapshot]; tapping opens the app. Fully offline.
+ * Amounts are masked while the persisted hide-balance state is on.
  */
 class UangKuWidgetProvider : AppWidgetProvider() {
 
@@ -48,9 +49,12 @@ class UangKuWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_uangku)
 
             var balanceText = "Rp ••••••"
+            var netText = ""
+            var incomeText = "Rp ••••••"
             var expenseText = "Rp ••••••"
             var balanceLabel = "Total Saldo"
-            var expenseLabel = "Pengeluaran Bulan Ini"
+            var incomeLabel = "↓ Pemasukan"
+            var expenseLabel = "↑ Pengeluaran"
             var dateText = formatWeekdayDate(LocalDate.now(), idLocale)
 
             val store = Store(context.applicationContext)
@@ -59,24 +63,38 @@ class UangKuWidgetProvider : AppWidgetProvider() {
                 val english = snap.language == AppLanguage.EN
                 val locale = if (english) Locale.ENGLISH else idLocale
                 balanceLabel = if (english) "Total Balance" else "Total Saldo"
-                expenseLabel = if (english) {
-                    "Expenses This Month"
-                } else {
-                    "Pengeluaran Bulan Ini"
-                }
+                incomeLabel = if (english) "↓ Income" else "↓ Pemasukan"
+                expenseLabel = if (english) "↑ Expenses" else "↑ Pengeluaran"
                 dateText = formatWeekdayDate(LocalDate.now(), locale)
 
-                // Same calculation as Home: current month, EXPENSE only.
+                // Same calculation as Home: current month income/expense,
+                // transfers excluded, net = income - expense.
                 val currentYm = YearMonth.now()
-                val monthExpense = snap.transactions
-                    .filter { YearMonth.from(it.date) == currentYm && it.type == TxType.EXPENSE }
+                val monthTxs = snap.transactions
+                    .filter { YearMonth.from(it.date) == currentYm }
+                val monthIncome = monthTxs
+                    .filter { it.type == TxType.INCOME }
                     .sumOf { it.amount }
+                val monthExpense = monthTxs
+                    .filter { it.type == TxType.EXPENSE }
+                    .sumOf { it.amount }
+                val monthNet = monthIncome - monthExpense
+                val thisMonth = if (english) "this month" else "bulan ini"
 
                 if (snap.hideBalanceDefault) {
                     balanceText = "Rp ••••••"
+                    netText = "••• $thisMonth"
+                    incomeText = "Rp ••••••"
                     expenseText = "Rp ••••••"
                 } else {
                     balanceText = formatRupiah(snap.totalBalance)
+                    val arrow = when {
+                        monthNet > 0 -> "↑"
+                        monthNet < 0 -> "↓"
+                        else -> "—"
+                    }
+                    netText = "$arrow ${formatRupiah(kotlin.math.abs(monthNet))} $thisMonth"
+                    incomeText = formatRupiah(monthIncome)
                     expenseText = formatRupiah(monthExpense)
                 }
             } catch (e: Exception) {
@@ -89,6 +107,9 @@ class UangKuWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_date, dateText)
             views.setTextViewText(R.id.widget_balance_label, balanceLabel)
             views.setTextViewText(R.id.widget_balance, balanceText)
+            views.setTextViewText(R.id.widget_net, netText)
+            views.setTextViewText(R.id.widget_income_label, incomeLabel)
+            views.setTextViewText(R.id.widget_income, incomeText)
             views.setTextViewText(R.id.widget_expense_label, expenseLabel)
             views.setTextViewText(R.id.widget_expense, expenseText)
 

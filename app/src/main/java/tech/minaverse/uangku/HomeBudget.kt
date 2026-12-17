@@ -70,7 +70,9 @@ fun HomeScreen(
     val p = LocalPalette.current
     val s = LocalStrings.current
     val snap = controller.snap
-    var hideBalance by remember(snap.hideBalanceDefault) { mutableStateOf(snap.hideBalanceDefault) }
+    // Read straight from the persisted setting so hiding survives tab
+    // switches and app restarts, and stays in sync with Profile/widget.
+    val hideBalance = snap.hideBalanceDefault
     var walletDialog by remember { mutableStateOf<Wallet?>(null) }
     var showAddWallet by remember { mutableStateOf(false) }
 
@@ -195,7 +197,13 @@ fun HomeScreen(
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.20f))
-                                .clickable { hideBalance = !hideBalance }
+                                .clickable {
+                                    controller.store.setMeta(
+                                        "hide_balance_default",
+                                        if (hideBalance) "0" else "1"
+                                    )
+                                    controller.reload()
+                                }
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Icon(

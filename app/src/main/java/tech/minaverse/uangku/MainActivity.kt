@@ -15,6 +15,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,12 +31,16 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -204,6 +209,7 @@ fun UangKuApp(controller: Controller) {
     // onboarding/PIN state flips.
     var tab by remember { mutableStateOf(Tab.HOME) }
     var overlay by remember { mutableStateOf<Overlay>(Overlay.None) }
+    var showPlusSheet by remember { mutableStateOf(false) }
 
     if (snap.pinHash != null && !unlocked) {
         PinLockScreen(expectedHash = snap.pinHash, userName = snap.userName) { unlocked = true }
@@ -227,7 +233,7 @@ fun UangKuApp(controller: Controller) {
                 BottomBar(
                     tab = tab,
                     onTab = { tab = it },
-                    onAdd = { overlay = Overlay.AddTx(TxType.EXPENSE) }
+                    onAdd = { showPlusSheet = true }
                 )
             }
         }
@@ -335,6 +341,24 @@ fun UangKuApp(controller: Controller) {
             }
         }
     }
+
+    if (showPlusSheet) {
+        PlusSheet(
+            onDismiss = { showPlusSheet = false },
+            onManual = {
+                showPlusSheet = false
+                overlay = Overlay.AddTx(TxType.EXPENSE)
+            },
+            onScan = {
+                showPlusSheet = false
+                overlay = Overlay.Scan
+            },
+            onTransfer = {
+                showPlusSheet = false
+                overlay = Overlay.Transfer
+            }
+        )
+    }
 }
 
 @Composable
@@ -382,6 +406,146 @@ private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit) {
                 NavItem(AppIcons.Chart, s.reportTitle, tab == Tab.REPORT) { onTab(Tab.REPORT) }
                 NavItem(AppIcons.User, s.profile, tab == Tab.PROFILE) { onTab(Tab.PROFILE) }
             }
+        }
+    }
+}
+
+/**
+ * Center + menu: choose how to record — manual entry, receipt scan, or
+ * moving balance between wallets. Dismisses on scrim tap, back, or swipe;
+ * picking an option closes the sheet and opens that overlay.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlusSheet(
+    onDismiss: () -> Unit,
+    onManual: () -> Unit,
+    onScan: () -> Unit,
+    onTransfer: () -> Unit
+) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = p.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp)
+        ) {
+            Text(
+                s.plusSheetTitle, fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold, color = p.textPrimary
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(s.plusSheetSubtitle, color = p.textSecondary, fontSize = 13.sp)
+            Spacer(Modifier.height(18.dp))
+            PlusOptionCard(
+                icon = AppIcons.Pencil,
+                iconBg = p.lavender,
+                iconTint = p.primary,
+                title = s.plusManualTitle,
+                subtitle = s.plusManualSubtitle,
+                onClick = onManual
+            )
+            Spacer(Modifier.height(12.dp))
+            PlusOptionCard(
+                icon = AppIcons.ScanFrame,
+                iconBg = null,
+                iconTint = Color.White,
+                title = s.scanReceipt,
+                subtitle = s.plusScanSubtitle,
+                badge = s.plusScanBadge,
+                highlighted = true,
+                onClick = onScan
+            )
+            Spacer(Modifier.height(12.dp))
+            PlusOptionCard(
+                icon = AppIcons.Swap,
+                iconBg = p.successSoft,
+                iconTint = p.success,
+                title = s.transfer,
+                subtitle = s.plusTransferSubtitle,
+                onClick = onTransfer
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlusOptionCard(
+    icon: ImageVector,
+    iconBg: Color?,
+    iconTint: Color,
+    title: String,
+    subtitle: String,
+    badge: String? = null,
+    highlighted: Boolean = false,
+    onClick: () -> Unit
+) {
+    val p = LocalPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(p.surface)
+            .border(
+                width = if (highlighted) 1.5.dp else 1.dp,
+                color = if (highlighted) p.primary else p.border,
+                shape = RoundedCornerShape(20.dp)
+            )
+            .clickable { onClick() }
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .then(
+                    // Null background = the highlighted scan option,
+                    // which carries the primary gradient instead.
+                    if (iconBg != null) Modifier.background(iconBg)
+                    else Modifier.background(PrimaryGradient)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon, contentDescription = null,
+                tint = iconTint, modifier = Modifier.size(26.dp)
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title, fontSize = 16.sp,
+                fontWeight = FontWeight.Bold, color = p.textPrimary
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(subtitle, color = p.textSecondary, fontSize = 13.sp)
+        }
+        Spacer(Modifier.width(10.dp))
+        if (badge != null) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(p.lavender)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    badge, color = p.primary, fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+        } else {
+            Icon(
+                imageVector = AppIcons.ChevronRight, contentDescription = null,
+                tint = p.textMuted, modifier = Modifier.size(18.dp)
+            )
         }
     }
 }

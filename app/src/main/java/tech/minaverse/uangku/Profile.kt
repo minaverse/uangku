@@ -1,5 +1,8 @@
 package tech.minaverse.uangku
 
+import android.content.Intent
+import android.net.Uri
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -438,6 +441,35 @@ fun ProfileScreen(
             }
         }
         item {
+            AppCard(
+                modifier = Modifier.clickable { openUrl(context, "https://t.me/bluuurina") }
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SoftIconCircle(
+                        AppIcons.Telegram, Color(0xFFE3F3FC), size = 48,
+                        tint = Color(0xFF229ED9)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            s.supportTitle, fontWeight = FontWeight.Bold,
+                            color = p.textPrimary, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            s.supportSubtitle,
+                            color = p.textSecondary, fontSize = 12.sp
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "@bluuurina", color = Color(0xFF229ED9),
+                        fontWeight = FontWeight.Bold, fontSize = 14.sp
+                    )
+                }
+            }
+        }
+        item {
             AppCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SoftIconCircle(AppIcons.Heart, p.lavender, size = 48, tint = p.primary)
@@ -455,6 +487,18 @@ fun ProfileScreen(
                         )
                     }
                 }
+                Spacer(Modifier.height(14.dp))
+                AboutLinkRow(
+                    icon = AppIcons.Github, iconTint = p.textPrimary,
+                    title = s.githubLabel,
+                    subtitle = "github.com/minaverse/uangku"
+                ) { openUrl(context, "https://github.com/minaverse/uangku") }
+                Spacer(Modifier.height(10.dp))
+                AboutLinkRow(
+                    icon = AppIcons.Globe, iconTint = p.primary,
+                    title = s.websiteLabel,
+                    subtitle = "minaverse.tech"
+                ) { openUrl(context, "https://minaverse.tech") }
             }
         }
         item {
@@ -845,6 +889,48 @@ private fun SettingOptionRow(label: String, selected: Boolean, onClick: () -> Un
                 tint = p.primary, modifier = Modifier.size(20.dp)
             )
         }
+    }
+}
+
+@Composable
+/** Open an external link (Telegram/GitHub/website); never crash if no app handles it. */
+private fun openUrl(context: android.content.Context, url: String) {
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
+}
+
+@Composable
+private fun AboutLinkRow(
+    icon: ImageVector,
+    iconTint: Color,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    val p = LocalPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(p.surfaceVariant)
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon, contentDescription = null,
+            tint = iconTint, modifier = Modifier.size(22.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Bold, color = p.textPrimary)
+            Text(subtitle, color = p.textSecondary, fontSize = 12.sp)
+        }
+        Icon(
+            imageVector = AppIcons.ChevronRight, contentDescription = null,
+            tint = p.textMuted, modifier = Modifier.size(18.dp)
+        )
     }
 }
 

@@ -339,10 +339,21 @@ class AppStrings {
     lateinit var galleryPermissionDenied: String
     lateinit var scanHint: String
     lateinit var useThisAmount: String
+    lateinit var plusSheetTitle: String
+    lateinit var plusSheetSubtitle: String
+    lateinit var plusManualTitle: String
+    lateinit var plusManualSubtitle: String
+    lateinit var plusScanSubtitle: String
+    lateinit var plusScanBadge: String
+    lateinit var plusTransferSubtitle: String
     lateinit var reminderTitle: String
     lateinit var reminderSubtitle: String
     lateinit var reminderTime: String
     lateinit var reminderPermissionNeeded: String
+    lateinit var supportTitle: String
+    lateinit var supportSubtitle: String
+    lateinit var githubLabel: String
+    lateinit var websiteLabel: String
     fun categoryName(name: String): String {
         if (language == AppLanguage.ID) return name
         return when (name) {
@@ -521,7 +532,7 @@ val IdStrings = AppStrings().apply {
     noRecurringHint = "Centang \"berulang setiap bulan\" saat mencatat gaji atau langganan."
     privacySecurity = "Privasi & Keamanan"
     hideBalanceSetting = "Sembunyikan saldo"
-    hideBalanceSettingHint = "Saldo disembunyikan setiap aplikasi dibuka."
+    hideBalanceSettingHint = "Saldo tetap disembunyikan sampai kamu tampilkan lagi."
     pinLock = "Kunci PIN"
     pinLockHint = "Minta PIN 4 digit saat aplikasi dibuka."
     pinActive = "PIN aktif."
@@ -699,10 +710,21 @@ val IdStrings = AppStrings().apply {
     galleryPermissionDenied = "Izin galeri dibutuhkan buat pilih foto struk. Aktifkan izin foto UangKu di pengaturan HP ya."
     scanHint = "Foto struk belanjamu, nominal totalnya kami bacakan. Kamu tetap bisa mengubahnya sebelum simpan."
     useThisAmount = "Pakai Nominal Ini"
+    plusSheetTitle = "Catat Transaksi"
+    plusSheetSubtitle = "Mau catat dengan cara apa?"
+    plusManualTitle = "Tambah Manual"
+    plusManualSubtitle = "Isi nominal, kategori, dan dompet sendiri"
+    plusScanSubtitle = "Foto struk, nominalnya dibacakan otomatis"
+    plusScanBadge = "CEPAT"
+    plusTransferSubtitle = "Geser saldo antar dompet"
     reminderTitle = "Pengingat Harian"
     reminderSubtitle = "Ingatkan catat transaksi tiap hari"
     reminderTime = "Jam pengingat"
     reminderPermissionNeeded = "Izin notifikasi dibutuhkan buat pengingat."
+    supportTitle = "Kontak Support"
+    supportSubtitle = "Ada kendala atau masukan? Chat aku di Telegram"
+    githubLabel = "GitHub"
+    websiteLabel = "Website"
 }
 
 val EnStrings = AppStrings().apply {
@@ -863,7 +885,7 @@ val EnStrings = AppStrings().apply {
     noRecurringHint = "Tick \"repeats every month\" when recording salary or subscriptions."
     privacySecurity = "Privacy & Security"
     hideBalanceSetting = "Hide balance"
-    hideBalanceSettingHint = "Balance is hidden every time the app opens."
+    hideBalanceSettingHint = "Balance stays hidden until you show it again."
     pinLock = "PIN Lock"
     pinLockHint = "Ask for a 4-digit PIN when the app opens."
     pinActive = "PIN is active."
@@ -1041,10 +1063,21 @@ val EnStrings = AppStrings().apply {
     galleryPermissionDenied = "Gallery permission is needed to pick a receipt photo. Please allow photo access for UangKu in your phone settings."
     scanHint = "Snap your receipt and we'll read the total. You can still edit it before saving."
     useThisAmount = "Use This Amount"
+    plusSheetTitle = "Record Transaction"
+    plusSheetSubtitle = "How would you like to record it?"
+    plusManualTitle = "Add Manually"
+    plusManualSubtitle = "Enter the amount, category, and wallet yourself"
+    plusScanSubtitle = "Snap a receipt, the amount is read automatically"
+    plusScanBadge = "FAST"
+    plusTransferSubtitle = "Move balance between wallets"
     reminderTitle = "Daily Reminder"
     reminderSubtitle = "Remind me to record transactions daily"
     reminderTime = "Reminder time"
     reminderPermissionNeeded = "Notification permission is needed for reminders."
+    supportTitle = "Support Contact"
+    supportSubtitle = "Having trouble or feedback? Chat me on Telegram"
+    githubLabel = "GitHub"
+    websiteLabel = "Website"
 }
 
 val LocalStrings = compositionLocalOf { IdStrings }

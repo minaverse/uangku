@@ -32,6 +32,21 @@ private fun strokeIcon(name: String, block: PathBuilder.() -> Unit): ImageVector
         strokeLineJoin = StrokeJoin.Round
     ).build()
 
+/** Filled brand icon (e.g. GitHub mark); tinted through Material3 Icon like the stroke set. */
+private fun filledIcon(name: String, block: PathBuilder.() -> Unit): ImageVector =
+    ImageVector.Builder(
+        name = name,
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).addPath(
+        pathData = PathData(block),
+        pathFillType = PathFillType.NonZero,
+        fill = SolidColor(Color.Black),
+        stroke = null
+    ).build()
+
 private fun PathBuilder.circle(cx: Float, cy: Float, r: Float) {
     moveTo(cx - r, cy)
     arcTo(r, r, 0f, true, true, cx + r, cy)
@@ -271,6 +286,21 @@ object AppIcons {
         lineTo(8f, 18.5f); lineTo(3.5f, 20f); lineTo(5f, 15.5f); close()
         moveTo(15f, 5.5f); lineTo(18.5f, 9f)
     }
+    val ScanFrame = strokeIcon("scan-frame") {
+        moveTo(3.5f, 8.5f); verticalLineTo(6f)
+        curveTo(3.5f, 4.6f, 4.6f, 3.5f, 6f, 3.5f)
+        horizontalLineTo(8.5f)
+        moveTo(15.5f, 3.5f); horizontalLineTo(18f)
+        curveTo(19.4f, 3.5f, 20.5f, 4.6f, 20.5f, 6f)
+        verticalLineTo(8.5f)
+        moveTo(20.5f, 15.5f); verticalLineTo(18f)
+        curveTo(20.5f, 19.4f, 19.4f, 20.5f, 18f, 20.5f)
+        horizontalLineTo(15.5f)
+        moveTo(8.5f, 20.5f); horizontalLineTo(6f)
+        curveTo(4.6f, 20.5f, 3.5f, 19.4f, 3.5f, 18f)
+        verticalLineTo(15.5f)
+        moveTo(7f, 12f); horizontalLineTo(17f)
+    }
     val Trash = strokeIcon("trash") {
         moveTo(4f, 7f); horizontalLineTo(20f)
         moveTo(9f, 7f); verticalLineTo(4f); horizontalLineTo(15f); verticalLineTo(7f)
@@ -503,6 +533,38 @@ object AppIcons {
         moveTo(17.3f, 17.3f); lineTo(19.1f, 19.1f)
         moveTo(19.1f, 4.9f); lineTo(17.3f, 6.7f)
         moveTo(6.7f, 17.3f); lineTo(4.9f, 19.1f)
+    }
+    val Telegram = strokeIcon("telegram") {
+        moveTo(21f, 4f); lineTo(3f, 11f); lineTo(9f, 13f)
+        lineTo(11f, 19f); lineTo(14f, 15f); lineTo(19f, 19f)
+        close()
+        moveTo(9f, 13f); lineTo(18f, 6f)
+    }
+    val Github = filledIcon("github") {
+        moveTo(12f, 2f)
+        arcToRelative(10f, 10f, 0f, false, false, -3.16f, 19.49f)
+        curveToRelative(0.5f, 0.09f, 0.68f, -0.22f, 0.68f, -0.48f)
+        verticalLineToRelative(-1.7f)
+        curveToRelative(-2.78f, 0.6f, -3.37f, -1.34f, -3.37f, -1.34f)
+        curveToRelative(-0.45f, -1.16f, -1.11f, -1.47f, -1.11f, -1.47f)
+        curveToRelative(-0.91f, -0.62f, 0.07f, -0.61f, 0.07f, -0.61f)
+        curveToRelative(1f, 0.07f, 1.53f, 1.03f, 1.53f, 1.03f)
+        curveToRelative(0.9f, 1.53f, 2.34f, 1.09f, 2.91f, 0.83f)
+        curveToRelative(0.09f, -0.65f, 0.35f, -1.09f, 0.63f, -1.34f)
+        curveToRelative(-2.22f, -0.25f, -4.55f, -1.11f, -4.55f, -4.94f)
+        curveToRelative(0f, -1.09f, 0.39f, -1.98f, 1.03f, -2.68f)
+        curveToRelative(-0.1f, -0.25f, -0.45f, -1.27f, 0.1f, -2.65f)
+        curveToRelative(0f, 0f, 0.84f, -0.27f, 2.75f, 1.03f)
+        arcToRelative(9.56f, 9.56f, 0f, false, true, 5f, 0f)
+        curveToRelative(1.91f, -1.3f, 2.75f, -1.03f, 2.75f, -1.03f)
+        curveToRelative(0.55f, 1.38f, 0.2f, 2.4f, 0.1f, 2.65f)
+        curveToRelative(0.64f, 0.7f, 1.03f, 1.59f, 1.03f, 2.68f)
+        curveToRelative(0f, 3.84f, -2.34f, 4.68f, -4.57f, 4.68f)
+        curveToRelative(-0.36f, 0.31f, -0.68f, 0.92f, -0.68f, 1.85f)
+        verticalLineToRelative(2.73f)
+        curveToRelative(0f, 0.27f, 0.18f, 0.58f, 0.69f, 0.48f)
+        arcTo(10f, 10f, 0f, false, false, 12f, 2f)
+        close()
     }
     val Moon = strokeIcon("moon") {
         moveTo(20f, 14.5f)
