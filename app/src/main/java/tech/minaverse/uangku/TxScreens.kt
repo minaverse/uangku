@@ -31,6 +31,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -127,14 +128,27 @@ fun TransactionsScreen(controller: Controller, onEditTx: (Long) -> Unit) {
                         }
                         .padding(horizontal = 14.dp, vertical = 9.dp)
                 ) {
-                    Text("⬇ CSV", color = PrimaryIndigo, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = AppIcons.Download, contentDescription = null,
+                            tint = PrimaryIndigo, modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text("CSV", color = PrimaryIndigo, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
                 }
             }
         }
         item {
             OutlinedTextField(
                 value = search, onValueChange = { search = it },
-                placeholder = { Text("🔍 Cari deskripsi, kategori, atau dompet", color = FaintColor) },
+                placeholder = { Text("Cari deskripsi, kategori, atau dompet", color = FaintColor) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = AppIcons.Search, contentDescription = null,
+                        tint = FaintColor, modifier = Modifier.size(19.dp)
+                    )
+                },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
                 colors = appFieldColors()
@@ -149,7 +163,7 @@ fun TransactionsScreen(controller: Controller, onEditTx: (Long) -> Unit) {
                 ChoiceChip("Pemasukan", typeFilter == TxType.INCOME) { typeFilter = TxType.INCOME }
                 ChoiceChip("Pengeluaran", typeFilter == TxType.EXPENSE) { typeFilter = TxType.EXPENSE }
                 ChoiceChip("Pindah Saldo", typeFilter == TxType.TRANSFER) { typeFilter = TxType.TRANSFER }
-                ChoiceChip(if (newestFirst) "Terbaru ↓" else "Terlama ↑", false) {
+                ChoiceChip(if (newestFirst) "Terbaru" else "Terlama", false, icon = AppIcons.List) {
                     newestFirst = !newestFirst
                 }
             }
@@ -173,8 +187,9 @@ fun TransactionsScreen(controller: Controller, onEditTx: (Long) -> Unit) {
                 ChoiceChip("Semua Kategori", categoryFilter == null) { categoryFilter = null }
                 for (category in snap.categories.filter { !it.hidden }) {
                     ChoiceChip(
-                        "${category.icon} ${category.name}",
-                        categoryFilter == category.id
+                        category.name,
+                        categoryFilter == category.id,
+                        icon = categoryVectorIcon(category.name) ?: emojiVectorIcon(category.icon)
                     ) { categoryFilter = category.id }
                 }
             }
@@ -183,7 +198,7 @@ fun TransactionsScreen(controller: Controller, onEditTx: (Long) -> Unit) {
             item {
                 AppCard {
                     EmptyState(
-                        "📭", "Tidak ada transaksi",
+                        AppIcons.Inbox, "Tidak ada transaksi",
                         "Coba ubah filter, atau catat transaksi baru lewat tombol +."
                     )
                 }
@@ -290,7 +305,7 @@ fun AddTransactionScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChoiceChip("🔁 Pindah Saldo", false) { onTransfer() }
+                ChoiceChip("Pindah Saldo", false, icon = AppIcons.Swap) { onTransfer() }
             }
             entries.forEachIndexed { index, entry ->
                 AppCard {
@@ -366,7 +381,7 @@ fun EditTransactionScreen(controller: Controller, txId: Long, onClose: () -> Uni
     if (tx == null) {
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenHeader("Edit Transaksi", onClose)
-            EmptyState("📭", "Transaksi tidak ditemukan", "Mungkin sudah dihapus.")
+            EmptyState(AppIcons.Inbox, "Transaksi tidak ditemukan", "Mungkin sudah dihapus.")
         }
         return
     }
@@ -401,7 +416,14 @@ fun EditTransactionScreen(controller: Controller, txId: Long, onClose: () -> Uni
                     onClick = { confirmDelete = true },
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(14.dp)
-                ) { Text("🗑️ Hapus Transaksi", color = ExpenseRed) }
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Trash, contentDescription = null,
+                        tint = ExpenseRed, modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text("Hapus Transaksi", color = ExpenseRed)
+                }
             } else {
                 AppCard {
                     Text("Hapus transaksi ini?", fontWeight = FontWeight.Bold, color = InkColor)
@@ -461,7 +483,10 @@ fun ScreenHeader(title: String, onClose: () -> Unit) {
                 .clickable { onClose() },
             contentAlignment = Alignment.Center
         ) {
-            Text("‹", fontSize = 26.sp, color = InkColor, fontWeight = FontWeight.Bold)
+            Icon(
+                imageVector = AppIcons.ChevronLeft, contentDescription = "Kembali",
+                tint = InkColor, modifier = Modifier.size(24.dp)
+            )
         }
         Spacer(Modifier.width(14.dp))
         Text(title, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = InkColor)
@@ -503,7 +528,7 @@ private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: 
             Spacer(Modifier.height(4.dp))
             Text(
                 formatRupiah(parseAmount(entry.digits) ?: 0L),
-                fontSize = 34.sp, fontWeight = FontWeight.Bold,
+                fontSize = 34.sp, fontWeight = FontWeight.ExtraBold,
                 color = if (entry.type == TxType.EXPENSE) ExpenseRed else IncomeGreen,
                 maxLines = 1
             )
@@ -519,13 +544,24 @@ private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: 
                     .background(LavenderSurface)
                     .clickable { showCalculator = true },
                 contentAlignment = Alignment.Center
-            ) { Text("🧮", fontSize = 22.sp) }
+            ) {
+                Icon(
+                    imageVector = AppIcons.Calculator, contentDescription = "Kalkulator",
+                    tint = PrimaryIndigo, modifier = Modifier.size(26.dp)
+                )
+            }
         }
         AppTextField(entry.description, { entry.description = it }, "Deskripsi (opsional)")
         Text("Kategori", fontWeight = FontWeight.SemiBold, color = InkColor, fontSize = 14.sp)
         OutlinedTextField(
             value = categorySearch, onValueChange = { categorySearch = it },
-            placeholder = { Text("🔍 Cari kategori", color = FaintColor) }, singleLine = true,
+            placeholder = { Text("Cari kategori", color = FaintColor) }, singleLine = true,
+            leadingIcon = {
+                Icon(
+                    imageVector = AppIcons.Search, contentDescription = null,
+                    tint = FaintColor, modifier = Modifier.size(19.dp)
+                )
+            },
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
             colors = appFieldColors()
         )
@@ -559,7 +595,17 @@ private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: 
                                 .padding(vertical = 12.dp, horizontal = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(category.icon, fontSize = 24.sp)
+                            val categoryVector = categoryVectorIcon(category.name)
+                                ?: emojiVectorIcon(category.icon)
+                            if (categoryVector != null) {
+                                Icon(
+                                    imageVector = categoryVector, contentDescription = null,
+                                    tint = categoryColor(category.id),
+                                    modifier = Modifier.size(27.dp)
+                                )
+                            } else {
+                                Text(category.icon, fontSize = 24.sp)
+                            }
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 category.name, fontSize = 11.sp, color = InkColor,
@@ -579,7 +625,10 @@ private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: 
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             for (wallet in snap.wallets) {
-                ChoiceChip("${wallet.icon} ${wallet.name}", entry.walletId == wallet.id) {
+                ChoiceChip(
+                    wallet.name, entry.walletId == wallet.id,
+                    icon = emojiVectorIcon(wallet.icon) ?: AppIcons.Wallet
+                ) {
                     entry.walletId = wallet.id
                 }
             }
@@ -597,10 +646,17 @@ private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: 
             ) {
                 Checkbox(checked = entry.recurring, onCheckedChange = { entry.recurring = it })
                 Column {
-                    Text(
-                        "🔁 Transaksi berulang setiap bulan",
-                        color = InkColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = AppIcons.Repeat, contentDescription = null,
+                            tint = PrimaryIndigo, modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "Transaksi berulang setiap bulan",
+                            color = InkColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
+                        )
+                    }
                     Text(
                         "Otomatis tercatat lagi bulan depan. Bisa diubah di Profil.",
                         color = MutedColor, fontSize = 11.sp
@@ -667,11 +723,17 @@ fun DateField(date: LocalDate, onDateChange: (LocalDate) -> Unit) {
         contentAlignment = Alignment.CenterStart
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("📅", fontSize = 18.sp)
+            Icon(
+                imageVector = AppIcons.Calendar, contentDescription = null,
+                tint = PrimaryIndigo, modifier = Modifier.size(20.dp)
+            )
             Spacer(Modifier.width(10.dp))
             Text(formatDate(date), color = InkColor, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
-            Text("›", color = FaintColor, fontSize = 20.sp)
+            Icon(
+                imageVector = AppIcons.ChevronRight, contentDescription = null,
+                tint = FaintColor, modifier = Modifier.size(20.dp)
+            )
         }
     }
     if (showPicker) {
@@ -736,7 +798,17 @@ fun NewCategoryDialog(
                                     )
                                     .clickable { icon = choice },
                                 contentAlignment = Alignment.Center
-                            ) { Text(choice, fontSize = 20.sp) }
+                            ) {
+                                val choiceVector = emojiVectorIcon(choice)
+                                if (choiceVector != null) {
+                                    Icon(
+                                        imageVector = choiceVector, contentDescription = null,
+                                        tint = PrimaryIndigo, modifier = Modifier.size(22.dp)
+                                    )
+                                } else {
+                                    Text(choice, fontSize = 20.sp)
+                                }
+                            }
                         }
                     }
                 }
@@ -823,14 +895,22 @@ private fun CalculatorDialog(onDismiss: () -> Unit, onResult: (Long) -> Unit) {
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    key, fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                                    color = when {
-                                        key == "=" -> Color.White
-                                        isOperator -> PrimaryIndigo
-                                        else -> InkColor
-                                    }
-                                )
+                                if (key == "⌫") {
+                                    Icon(
+                                        imageVector = AppIcons.Backspace,
+                                        contentDescription = "Hapus",
+                                        tint = PrimaryIndigo, modifier = Modifier.size(22.dp)
+                                    )
+                                } else {
+                                    Text(
+                                        key, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                                        color = when {
+                                            key == "=" -> Color.White
+                                            isOperator -> PrimaryIndigo
+                                            else -> InkColor
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -888,7 +968,7 @@ private fun TransferForm(controller: Controller, existing: Tx?, onClose: () -> U
             if (snap.wallets.size < 2) {
                 AppCard {
                     EmptyState(
-                        "👛", "Butuh minimal 2 dompet",
+                        AppIcons.Wallet, "Butuh minimal 2 dompet",
                         "Tambahkan dompet lain dulu di halaman Home ya."
                     )
                 }
@@ -901,7 +981,10 @@ private fun TransferForm(controller: Controller, existing: Tx?, onClose: () -> U
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             for (wallet in snap.wallets) {
-                                ChoiceChip("${wallet.icon} ${wallet.name}", fromId == wallet.id) {
+                                ChoiceChip(
+                                    wallet.name, fromId == wallet.id,
+                                    icon = emojiVectorIcon(wallet.icon) ?: AppIcons.Wallet
+                                ) {
                                     fromId = wallet.id
                                 }
                             }
@@ -912,7 +995,10 @@ private fun TransferForm(controller: Controller, existing: Tx?, onClose: () -> U
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             for (wallet in snap.wallets) {
-                                ChoiceChip("${wallet.icon} ${wallet.name}", toId == wallet.id) {
+                                ChoiceChip(
+                                    wallet.name, toId == wallet.id,
+                                    icon = emojiVectorIcon(wallet.icon) ?: AppIcons.Wallet
+                                ) {
                                     toId = wallet.id
                                 }
                             }
@@ -933,7 +1019,14 @@ private fun TransferForm(controller: Controller, existing: Tx?, onClose: () -> U
                             onClick = { confirmDelete = true },
                             modifier = Modifier.fillMaxWidth().height(48.dp),
                             shape = RoundedCornerShape(14.dp)
-                        ) { Text("🗑️ Hapus", color = ExpenseRed) }
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Trash, contentDescription = null,
+                                tint = ExpenseRed, modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Text("Hapus", color = ExpenseRed)
+                        }
                     } else {
                         AppCard {
                             Text("Hapus pindah saldo ini?", fontWeight = FontWeight.Bold, color = InkColor)

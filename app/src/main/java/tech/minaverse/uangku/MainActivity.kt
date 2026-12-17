@@ -23,13 +23,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +43,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -70,7 +76,25 @@ class MainActivity : ComponentActivity() {
         val store = Store(applicationContext)
         store.generateRecurring()
         setContent {
+            val baseTypography = Typography()
             MaterialTheme(
+                typography = Typography(
+                    displayLarge = baseTypography.displayLarge.copy(fontFamily = JakartaFontFamily),
+                    displayMedium = baseTypography.displayMedium.copy(fontFamily = JakartaFontFamily),
+                    displaySmall = baseTypography.displaySmall.copy(fontFamily = JakartaFontFamily),
+                    headlineLarge = baseTypography.headlineLarge.copy(fontFamily = JakartaFontFamily),
+                    headlineMedium = baseTypography.headlineMedium.copy(fontFamily = JakartaFontFamily),
+                    headlineSmall = baseTypography.headlineSmall.copy(fontFamily = JakartaFontFamily),
+                    titleLarge = baseTypography.titleLarge.copy(fontFamily = JakartaFontFamily),
+                    titleMedium = baseTypography.titleMedium.copy(fontFamily = JakartaFontFamily),
+                    titleSmall = baseTypography.titleSmall.copy(fontFamily = JakartaFontFamily),
+                    bodyLarge = baseTypography.bodyLarge.copy(fontFamily = JakartaFontFamily),
+                    bodyMedium = baseTypography.bodyMedium.copy(fontFamily = JakartaFontFamily),
+                    bodySmall = baseTypography.bodySmall.copy(fontFamily = JakartaFontFamily),
+                    labelLarge = baseTypography.labelLarge.copy(fontFamily = JakartaFontFamily),
+                    labelMedium = baseTypography.labelMedium.copy(fontFamily = JakartaFontFamily),
+                    labelSmall = baseTypography.labelSmall.copy(fontFamily = JakartaFontFamily)
+                ),
                 colorScheme = lightColorScheme(
                     primary = PrimaryIndigo,
                     secondary = PrimaryBlue,
@@ -81,8 +105,12 @@ class MainActivity : ComponentActivity() {
                     outline = BorderColor
                 )
             ) {
-                Surface(modifier = Modifier.fillMaxSize(), color = BgColor) {
-                    UangKuApp(remember { Controller(store) })
+                CompositionLocalProvider(
+                    LocalTextStyle provides TextStyle(fontFamily = JakartaFontFamily)
+                ) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = BgColor) {
+                        UangKuApp(remember { Controller(store) })
+                    }
                 }
             }
         }
@@ -180,8 +208,8 @@ private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceAround
             ) {
-                NavItem("🏠", "Home", tab == Tab.HOME) { onTab(Tab.HOME) }
-                NavItem("🧾", "Transaksi", tab == Tab.TRANSACTIONS) { onTab(Tab.TRANSACTIONS) }
+                NavItem(AppIcons.Home, "Home", tab == Tab.HOME) { onTab(Tab.HOME) }
+                NavItem(AppIcons.List, "Transaksi", tab == Tab.TRANSACTIONS) { onTab(Tab.TRANSACTIONS) }
                 Box(
                     modifier = Modifier
                         .size(58.dp)
@@ -191,17 +219,20 @@ private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit) {
                         .clickable { onAdd() },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("+", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                    Icon(
+                        imageVector = AppIcons.Plus, contentDescription = "Tambah transaksi",
+                        tint = Color.White, modifier = Modifier.size(30.dp)
+                    )
                 }
-                NavItem("📊", "Budget", tab == Tab.BUDGET) { onTab(Tab.BUDGET) }
-                NavItem("👤", "Profil", tab == Tab.PROFILE) { onTab(Tab.PROFILE) }
+                NavItem(AppIcons.Pie, "Budget", tab == Tab.BUDGET) { onTab(Tab.BUDGET) }
+                NavItem(AppIcons.User, "Profil", tab == Tab.PROFILE) { onTab(Tab.PROFILE) }
             }
         }
     }
 }
 
 @Composable
-private fun NavItem(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun NavItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(20.dp))
@@ -210,7 +241,11 @@ private fun NavItem(icon: String, label: String, selected: Boolean, onClick: () 
             .padding(horizontal = 12.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(icon, fontSize = 20.sp)
+        Icon(
+            imageVector = icon, contentDescription = label,
+            tint = if (selected) PrimaryIndigo else MutedColor,
+            modifier = Modifier.size(23.dp)
+        )
         Text(
             label, fontSize = 11.sp,
             color = if (selected) PrimaryIndigo else MutedColor,
@@ -256,11 +291,16 @@ private fun OnboardingScreen(controller: Controller) {
                         .clip(RoundedCornerShape(20.dp))
                         .background(Color.White.copy(alpha = 0.22f)),
                     contentAlignment = Alignment.Center
-                ) { Text("💜", fontSize = 32.sp) }
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Wallet, contentDescription = null,
+                        tint = Color.White, modifier = Modifier.size(34.dp)
+                    )
+                }
                 Spacer(Modifier.height(16.dp))
                 Text(
                     "Selamat datang di UangKu", fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold, color = Color.White
+                    fontWeight = FontWeight.ExtraBold, color = Color.White
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -269,9 +309,9 @@ private fun OnboardingScreen(controller: Controller) {
                 )
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OnboardingChip("🔒 Full offline")
-                    OnboardingChip("🚫 Tanpa login")
-                    OnboardingChip("📱 Data di HP ini")
+                    OnboardingChip(AppIcons.Lock, "Full offline")
+                    OnboardingChip(AppIcons.Ban, "Tanpa login")
+                    OnboardingChip(AppIcons.Smartphone, "Data di HP ini")
                 }
             }
         }
@@ -326,14 +366,21 @@ private fun OnboardingScreen(controller: Controller) {
 }
 
 @Composable
-private fun OnboardingChip(text: String) {
+private fun OnboardingChip(icon: ImageVector, text: String) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(Color.White.copy(alpha = 0.20f))
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
-        Text(text, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = icon, contentDescription = null, tint = Color.White,
+                modifier = Modifier.size(13.dp)
+            )
+            Spacer(Modifier.size(5.dp))
+            Text(text, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
@@ -353,7 +400,12 @@ private fun PinLockScreen(expectedHash: String, userName: String, onUnlocked: ()
                 .clip(CircleShape)
                 .background(PrimaryGradient),
             contentAlignment = Alignment.Center
-        ) { Text("🔒", fontSize = 40.sp) }
+        ) {
+            Icon(
+                imageVector = AppIcons.Lock, contentDescription = null,
+                tint = Color.White, modifier = Modifier.size(42.dp)
+            )
+        }
         Spacer(Modifier.height(20.dp))
         Text(
             if (userName.isNotBlank()) "Halo, $userName" else "UangKu terkunci",

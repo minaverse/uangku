@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -33,6 +34,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -45,6 +49,15 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 // ---------------- design tokens ----------------
+
+/** Plus Jakarta Sans (SIL OFL 1.1, see PLUS_JAKARTA_SANS_LICENSE.txt). */
+val JakartaFontFamily = FontFamily(
+    Font(R.font.plus_jakarta_sans_regular, FontWeight.Normal),
+    Font(R.font.plus_jakarta_sans_medium, FontWeight.Medium),
+    Font(R.font.plus_jakarta_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.plus_jakarta_sans_bold, FontWeight.Bold),
+    Font(R.font.plus_jakarta_sans_extrabold, FontWeight.ExtraBold)
+)
 
 val BgColor = Color(0xFFF7F8FC)
 val InkColor = Color(0xFF171A2E)
@@ -260,7 +273,13 @@ fun AvatarCircle(name: String, size: Int = 48, onGradient: Boolean = false) {
 }
 
 @Composable
-fun CategoryIcon(icon: String, categoryId: Long?, size: Int = 46) {
+fun CategoryIcon(
+    icon: String,
+    categoryId: Long?,
+    size: Int = 46,
+    categoryName: String? = null
+) {
+    val vector = categoryVectorIcon(categoryName) ?: emojiVectorIcon(icon)
     Box(
         modifier = Modifier
             .size(size.dp)
@@ -268,23 +287,40 @@ fun CategoryIcon(icon: String, categoryId: Long?, size: Int = 46) {
             .background(categoryColor(categoryId).copy(alpha = 0.14f)),
         contentAlignment = Alignment.Center
     ) {
-        Text(icon, fontSize = (size * 0.44f).sp)
+        if (vector != null) {
+            Icon(
+                imageVector = vector, contentDescription = null,
+                tint = categoryColor(categoryId),
+                modifier = Modifier.size((size * 0.52f).dp)
+            )
+        } else {
+            // Custom category: keep the user's stored emoji.
+            Text(icon, fontSize = (size * 0.44f).sp)
+        }
     }
 }
 
 @Composable
-fun SoftIconCircle(icon: String, background: Color, size: Int = 44) {
+fun SoftIconCircle(
+    icon: ImageVector,
+    background: Color,
+    size: Int = 44,
+    tint: Color = PrimaryIndigo
+) {
     Box(
         modifier = Modifier.size(size.dp).clip(CircleShape).background(background),
         contentAlignment = Alignment.Center
     ) {
-        Text(icon, fontSize = (size * 0.42f).sp)
+        Icon(
+            imageVector = icon, contentDescription = null, tint = tint,
+            modifier = Modifier.size((size * 0.5f).dp)
+        )
     }
 }
 
 @Composable
 fun EmptyState(
-    icon: String,
+    icon: ImageVector,
     title: String,
     subtitle: String,
     ctaText: String? = null,
@@ -297,7 +333,12 @@ fun EmptyState(
         Box(
             modifier = Modifier.size(72.dp).clip(CircleShape).background(LavenderSurface),
             contentAlignment = Alignment.Center
-        ) { Text(icon, fontSize = 34.sp) }
+        ) {
+            Icon(
+                imageVector = icon, contentDescription = null, tint = PrimaryIndigo,
+                modifier = Modifier.size(34.dp)
+            )
+        }
         Spacer(Modifier.height(12.dp))
         Text(title, fontWeight = FontWeight.Bold, color = InkColor, textAlign = TextAlign.Center)
         Spacer(Modifier.height(2.dp))
@@ -325,7 +366,8 @@ fun GradientButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    icon: ImageVector? = null
 ) {
     Box(
         modifier = modifier
@@ -340,7 +382,16 @@ fun GradientButton(
             .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon, contentDescription = null, tint = Color.White,
+                    modifier = Modifier.size(19.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        }
     }
 }
 
@@ -349,7 +400,8 @@ fun SoftButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    textColor: Color = PrimaryIndigo
+    textColor: Color = PrimaryIndigo,
+    icon: ImageVector? = null
 ) {
     Box(
         modifier = modifier
@@ -360,7 +412,16 @@ fun SoftButton(
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = textColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon, contentDescription = null, tint = textColor,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(7.dp))
+            }
+            Text(text, color = textColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
     }
 }
 
@@ -424,7 +485,12 @@ fun AmountField(
 }
 
 @Composable
-fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+fun ChoiceChip(
+    label: String,
+    selected: Boolean,
+    icon: ImageVector? = null,
+    onClick: () -> Unit
+) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
@@ -435,15 +501,31 @@ fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
             .clickable { onClick() }
             .padding(horizontal = 16.dp, vertical = 9.dp)
     ) {
-        Text(
-            label, color = if (selected) Color.White else InkColor,
-            fontSize = 13.sp, fontWeight = FontWeight.SemiBold
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon, contentDescription = null,
+                    tint = if (selected) Color.White else PrimaryIndigo,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                label, color = if (selected) Color.White else InkColor,
+                fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+            )
+        }
     }
 }
 
 @Composable
-fun QuickAction(icon: String, label: String, background: Color, onClick: () -> Unit) {
+fun QuickAction(
+    icon: ImageVector,
+    label: String,
+    background: Color,
+    tint: Color = PrimaryIndigo,
+    onClick: () -> Unit
+) {
     Column(
         modifier = Modifier.clickable { onClick() }.padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -451,7 +533,12 @@ fun QuickAction(icon: String, label: String, background: Color, onClick: () -> U
         Box(
             modifier = Modifier.size(58.dp).clip(CircleShape).background(background),
             contentAlignment = Alignment.Center
-        ) { Text(icon, fontSize = 24.sp) }
+        ) {
+            Icon(
+                imageVector = icon, contentDescription = null, tint = tint,
+                modifier = Modifier.size(26.dp)
+            )
+        }
         Spacer(Modifier.height(6.dp))
         Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = InkColor)
     }
@@ -521,7 +608,7 @@ fun TxRow(snapshot: Snapshot, tx: Tx, onClick: (() -> Unit)? = null) {
         if (tx.description.isNotBlank()) append(tx.description).append(" · ")
         append(wallet?.name ?: "-")
         if (tx.type == TxType.TRANSFER) {
-            append(" → ").append(snapshot.wallet(tx.toWalletId ?: -1L)?.name ?: "-")
+            append(" ke ").append(snapshot.wallet(tx.toWalletId ?: -1L)?.name ?: "-")
         }
     }
     val amountColor = when (tx.type) {
@@ -538,7 +625,8 @@ fun TxRow(snapshot: Snapshot, tx: Tx, onClick: (() -> Unit)? = null) {
     ) {
         CategoryIcon(
             icon = if (tx.type == TxType.TRANSFER) "🔁" else (category?.icon ?: "📦"),
-            categoryId = tx.categoryId
+            categoryId = tx.categoryId,
+            categoryName = if (tx.type == TxType.TRANSFER) null else category?.name
         )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -555,7 +643,7 @@ fun TxRow(snapshot: Snapshot, tx: Tx, onClick: (() -> Unit)? = null) {
         Spacer(Modifier.width(8.dp))
         Text(
             formatSignedRupiah(tx), color = amountColor,
-            fontWeight = FontWeight.Bold, fontSize = 15.sp
+            fontWeight = FontWeight.ExtraBold, fontSize = 15.sp
         )
     }
 }
@@ -583,7 +671,17 @@ fun IconPicker(selected: String, choices: List<String>, onSelect: (String) -> Un
                     )
                     .clickable { onSelect(icon) },
                 contentAlignment = Alignment.Center
-            ) { Text(icon, fontSize = 18.sp) }
+            ) {
+                val vector = emojiVectorIcon(icon)
+                if (vector != null) {
+                    Icon(
+                        imageVector = vector, contentDescription = null,
+                        tint = PrimaryIndigo, modifier = Modifier.size(21.dp)
+                    )
+                } else {
+                    Text(icon, fontSize = 18.sp)
+                }
+            }
         }
     }
 }

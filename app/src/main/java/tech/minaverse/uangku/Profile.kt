@@ -28,6 +28,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -44,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -132,10 +134,17 @@ fun ProfileScreen(controller: Controller) {
                                 fontWeight = FontWeight.Bold, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Text(
-                                "🔒 Data tersimpan lokal di HP ini",
-                                color = Color.White.copy(alpha = 0.88f), fontSize = 12.sp
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = AppIcons.Lock, contentDescription = null,
+                                    tint = Color.White, modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    "Data tersimpan lokal di HP ini",
+                                    color = Color.White.copy(alpha = 0.88f), fontSize = 12.sp
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(18.dp))
@@ -157,12 +166,19 @@ fun ProfileScreen(controller: Controller) {
                         .padding(horizontal = 16.dp, vertical = 14.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("💬", fontSize = 16.sp)
+                        Icon(
+                            imageVector = AppIcons.Info, contentDescription = null,
+                            tint = PrimaryIndigo, modifier = Modifier.size(18.dp)
+                        )
                         Spacer(Modifier.width(10.dp))
                         Text(message!!, color = InkColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                        Text(
-                            "✕", color = MutedColor, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clickable { message = null }.padding(4.dp)
+                        Icon(
+                            imageVector = AppIcons.Close, contentDescription = "Tutup",
+                            tint = MutedColor,
+                            modifier = Modifier
+                                .clickable { message = null }
+                                .padding(4.dp)
+                                .size(18.dp)
                         )
                     }
                 }
@@ -205,7 +221,7 @@ fun ProfileScreen(controller: Controller) {
                 Spacer(Modifier.height(10.dp))
                 if (snap.recurringRules.isEmpty()) {
                     EmptyState(
-                        "🔁", "Belum ada transaksi berulang",
+                        AppIcons.Repeat, "Belum ada transaksi berulang",
                         "Centang \"berulang setiap bulan\" saat mencatat gaji atau langganan."
                     )
                 } else {
@@ -223,7 +239,7 @@ fun ProfileScreen(controller: Controller) {
                 SectionTitle("Privasi & Keamanan")
                 Spacer(Modifier.height(8.dp))
                 SettingSwitchRow(
-                    icon = "🙈", iconBg = LavenderSurface,
+                    icon = AppIcons.EyeOff, iconBg = LavenderSurface,
                     title = "Sembunyikan saldo",
                     subtitle = "Saldo disembunyikan setiap aplikasi dibuka.",
                     checked = snap.hideBalanceDefault
@@ -233,7 +249,7 @@ fun ProfileScreen(controller: Controller) {
                 }
                 HorizontalDivider(color = BorderColor.copy(alpha = 0.7f))
                 SettingSwitchRow(
-                    icon = "🔐", iconBg = WarningSoft,
+                    icon = AppIcons.Lock, iconBg = WarningSoft, iconTint = WarningOrange,
                     title = "Kunci PIN",
                     subtitle = if (snap.pinHash == null)
                         "Minta PIN 4 digit saat aplikasi dibuka." else "PIN aktif.",
@@ -288,13 +304,14 @@ fun ProfileScreen(controller: Controller) {
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(modifier = Modifier.weight(1f)) {
-                        GradientButton("⬇ Ekspor", onClick = {
+                        GradientButton("Ekspor", icon = AppIcons.Download, onClick = {
                             pendingBackup = controller.store.exportJson()
                             backupLauncher.launch("uangku-backup.json")
                         })
                     }
                     SoftButton(
-                        "⬆ Impor",
+                        "Impor",
+                        icon = AppIcons.Upload,
                         onClick = {
                             importLauncher.launch(
                                 arrayOf("application/json", "text/plain", "*/*")
@@ -308,12 +325,12 @@ fun ProfileScreen(controller: Controller) {
         item {
             AppCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SoftIconCircle("💜", LavenderSurface, size = 48)
+                    SoftIconCircle(AppIcons.Heart, LavenderSurface, size = 48)
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text("Tentang UangKu", fontWeight = FontWeight.Bold, color = InkColor)
                         Text(
-                            "v0.2.0 — pencatat keuangan pribadi yang full offline, tanpa login. " +
+                            "v0.2.1 — pencatat keuangan pribadi yang full offline, tanpa login. " +
                                 "Semua data tersimpan di perangkat ini saja.",
                             color = MutedColor, fontSize = 12.sp
                         )
@@ -331,7 +348,14 @@ fun ProfileScreen(controller: Controller) {
                     .clickable { confirmWipe = true },
                 contentAlignment = Alignment.Center
             ) {
-                Text("🗑️ Hapus Semua Data", color = ExpenseRed, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = AppIcons.Trash, contentDescription = null,
+                        tint = ExpenseRed, modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Hapus Semua Data", color = ExpenseRed, fontWeight = FontWeight.Bold)
+                }
             }
         }
         item { Spacer(Modifier.height(4.dp)) }
@@ -416,7 +440,7 @@ private fun ProfileStat(value: String, label: String, modifier: Modifier = Modif
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text(value, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
             Text(label, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
         }
     }
@@ -424,8 +448,9 @@ private fun ProfileStat(value: String, label: String, modifier: Modifier = Modif
 
 @Composable
 private fun SettingSwitchRow(
-    icon: String,
+    icon: ImageVector,
     iconBg: Color,
+    iconTint: Color = PrimaryIndigo,
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -435,7 +460,7 @@ private fun SettingSwitchRow(
         modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SoftIconCircle(icon, iconBg, size = 44)
+        SoftIconCircle(icon, iconBg, size = 44, tint = iconTint)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(title, fontWeight = FontWeight.SemiBold, color = InkColor)
@@ -466,17 +491,24 @@ private fun RecurringRuleRow(snap: Snapshot, rule: RecurringRule, onClick: () ->
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        CategoryIcon(category?.icon ?: "🔁", rule.categoryId)
+        CategoryIcon(category?.icon ?: "🔁", rule.categoryId, categoryName = category?.name)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 title, fontWeight = FontWeight.SemiBold, color = InkColor,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
-            Text(
-                "🔁 Setiap tanggal ${rule.dayOfMonth} · ${wallet?.name ?: "-"}",
-                color = MutedColor, fontSize = 12.sp, maxLines = 1
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = AppIcons.Repeat, contentDescription = null,
+                    tint = MutedColor, modifier = Modifier.size(13.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    "Setiap tanggal ${rule.dayOfMonth} · ${wallet?.name ?: "-"}",
+                    color = MutedColor, fontSize = 12.sp, maxLines = 1
+                )
+            }
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(
@@ -488,7 +520,10 @@ private fun RecurringRuleRow(snap: Snapshot, rule: RecurringRule, onClick: () ->
             Text("per bulan", color = MutedColor, fontSize = 11.sp)
         }
         Spacer(Modifier.width(4.dp))
-        Text("›", color = FaintColor, fontSize = 20.sp)
+        Icon(
+            imageVector = AppIcons.ChevronRight, contentDescription = null,
+            tint = FaintColor, modifier = Modifier.size(20.dp)
+        )
     }
 }
 
@@ -544,8 +579,10 @@ private fun RecurringRuleDialog(
                 ) {
                     for (category in snap.categories.filter { it.type == type && !it.hidden }) {
                         ChoiceChip(
-                            "${category.icon} ${category.name}",
-                            categoryId == category.id
+                            category.name,
+                            categoryId == category.id,
+                            icon = categoryVectorIcon(category.name)
+                                ?: emojiVectorIcon(category.icon)
                         ) { categoryId = category.id }
                     }
                 }
@@ -555,7 +592,10 @@ private fun RecurringRuleDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     for (wallet in snap.wallets) {
-                        ChoiceChip("${wallet.icon} ${wallet.name}", walletId == wallet.id) {
+                        ChoiceChip(
+                            wallet.name, walletId == wallet.id,
+                            icon = emojiVectorIcon(wallet.icon) ?: AppIcons.Wallet
+                        ) {
                             walletId = wallet.id
                         }
                     }
@@ -578,7 +618,17 @@ private fun RecurringRuleDialog(
                 HorizontalDivider(color = BorderColor.copy(alpha = 0.7f))
                 if (!confirmDelete) {
                     TextButton(onClick = { confirmDelete = true }) {
-                        Text("🛑 Hentikan transaksi berulang ini", color = ExpenseRed, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = AppIcons.Stop, contentDescription = null,
+                                tint = ExpenseRed, modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                "Hentikan transaksi berulang ini",
+                                color = ExpenseRed, fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 } else {
                     Text(
@@ -656,7 +706,7 @@ private fun CategoryManageRow(controller: Controller, category: Category) {
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        CategoryIcon(category.icon, category.id, size = 38)
+        CategoryIcon(category.icon, category.id, size = 38, categoryName = category.name)
         Spacer(Modifier.width(10.dp))
         Text(
             category.name, modifier = Modifier.weight(1f),
@@ -673,11 +723,20 @@ private fun CategoryManageRow(controller: Controller, category: Category) {
                 }
                 .padding(horizontal = 12.dp, vertical = 7.dp)
         ) {
-            Text(
-                if (category.hidden) "👁️ Tampilkan" else "🙈 Sembunyikan",
-                fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                color = if (category.hidden) PrimaryIndigo else MutedColor
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = if (category.hidden) AppIcons.Eye else AppIcons.EyeOff,
+                    contentDescription = null,
+                    tint = if (category.hidden) PrimaryIndigo else MutedColor,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    if (category.hidden) "Tampilkan" else "Sembunyikan",
+                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (category.hidden) PrimaryIndigo else MutedColor
+                )
+            }
         }
     }
 }
