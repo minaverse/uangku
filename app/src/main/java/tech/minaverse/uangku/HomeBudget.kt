@@ -85,8 +85,15 @@ fun HomeScreen(
         .map { (categoryId, txs) -> categoryId to txs.sumOf { it.amount } }
         .sortedByDescending { it.second }
 
-    // Entrance animations: balance counts up, donut sweeps in.
-    var entered by remember { mutableStateOf(false) }
+    // Entrance animations: balance counts up, donut sweeps in. They run
+    // only on the first Home visit of the process; returning to the tab
+    // (which recreates this composition) shows final values instantly.
+    // Scrolling never replayed them because this state lives above the
+    // LazyColumn, unlike the per-item staggerIn sections.
+    val animateEntrance = remember {
+        EntranceAnimationSession.claimOnce("home-entrance")
+    }
+    var entered by remember { mutableStateOf(!animateEntrance) }
     LaunchedEffect(Unit) { entered = true }
     val animatedBalance by animateFloatAsState(
         targetValue = if (entered) snap.totalBalance.toFloat() else 0f,

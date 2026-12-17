@@ -56,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -430,16 +431,55 @@ fun Modifier.pressScale(source: MutableInteractionSource): Modifier {
     }
 }
 
+/**
+ * Process-session record for one-shot entrance animations.
+ *
+ * LazyColumn disposes items that scroll far enough away, so a plain
+ * remember inside an item forgets that the item was already shown and
+ * replays its fade/slide when it scrolls back into view. Keeping the
+ * record outside composition makes every entrance play at most once.
+ * The entrance window also closes after the first frame: sections that
+ * are first composed later because the user scrolled to them appear
+ * instantly instead of animating under the user's finger.
+ */
+internal object EntranceAnimationSession {
+    private val seenKeys = mutableSetOf<String>()
+    private var entranceWindowOpen = true
+
+    /** True only for the first composition during the entrance window. */
+    fun claimEntrance(key: String): Boolean =
+        entranceWindowOpen && seenKeys.add(key)
+
+    /** True only the first time [key] is claimed in this process. */
+    fun claimOnce(key: String): Boolean = seenKeys.add(key)
+
+    fun closeEntranceWindow() {
+        entranceWindowOpen = false
+    }
+}
+
 /** Staggered fade/slide-in for list sections; [index] sets the delay. */
 @Composable
 fun Modifier.staggerIn(index: Int): Modifier {
-    var shown by remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(Unit) { shown = true }
+    val shouldAnimate = remember(index) {
+        EntranceAnimationSession.claimEntrance("stagger-$index")
+    }
+    var shown by remember(index) { mutableStateOf(!shouldAnimate) }
+    androidx.compose.runtime.LaunchedEffect(index, shouldAnimate) {
+        if (shouldAnimate) {
+            shown = true
+            // Everything composed for the first frame has claimed its
+            // entrance by now; later first compositions are scroll
+            // arrivals and must not animate.
+            withFrameNanos { }
+            EntranceAnimationSession.closeEntranceWindow()
+        }
+    }
     val progress by animateFloatAsState(
         targetValue = if (shown) 1f else 0f,
         animationSpec = tween(
             durationMillis = 150,
-            delayMillis = index.coerceIn(0, 7) * 20
+            delayMillis = if (shouldAnimate) index.coerceIn(0, 7) * 20 else 0
         ),
         label = "staggerIn"
     )
