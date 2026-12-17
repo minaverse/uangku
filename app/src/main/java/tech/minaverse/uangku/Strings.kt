@@ -336,6 +336,7 @@ class AppStrings {
     lateinit var scanning: String
     lateinit var scanFailed: String
     lateinit var cameraPermissionDenied: String
+    lateinit var cameraLaunchFailed: String
     lateinit var galleryPermissionDenied: String
     lateinit var scanHint: String
     lateinit var useThisAmount: String
@@ -707,6 +708,7 @@ val IdStrings = AppStrings().apply {
     scanning = "Membaca struk..."
     scanFailed = "Struknya belum terbaca. Coba foto lebih jelas, atau catat manual ya."
     cameraPermissionDenied = "Izin kamera dibutuhkan buat foto struk. Aktifkan izin kamera UangKu di pengaturan HP ya."
+    cameraLaunchFailed = "Kamera nggak bisa dibuka di HP ini. Coba pilih foto struk dari galeri ya."
     galleryPermissionDenied = "Izin galeri dibutuhkan buat pilih foto struk. Aktifkan izin foto UangKu di pengaturan HP ya."
     scanHint = "Foto struk belanjamu, nominal totalnya kami bacakan. Kamu tetap bisa mengubahnya sebelum simpan."
     useThisAmount = "Pakai Nominal Ini"
@@ -1060,6 +1062,7 @@ val EnStrings = AppStrings().apply {
     scanning = "Reading receipt..."
     scanFailed = "Couldn't read that receipt. Try a clearer photo, or record it manually."
     cameraPermissionDenied = "Camera permission is needed to photograph a receipt. Please allow camera access for UangKu in your phone settings."
+    cameraLaunchFailed = "Couldn't open the camera on this phone. Try choosing a receipt photo from the gallery."
     galleryPermissionDenied = "Gallery permission is needed to pick a receipt photo. Please allow photo access for UangKu in your phone settings."
     scanHint = "Snap your receipt and we'll read the total. You can still edit it before saving."
     useThisAmount = "Use This Amount"

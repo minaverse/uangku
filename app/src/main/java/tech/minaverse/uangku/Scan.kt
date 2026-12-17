@@ -3,6 +3,7 @@ package tech.minaverse.uangku
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -31,6 +32,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -277,7 +279,9 @@ fun ScanScreen(
     var failed by remember { mutableStateOf(false) }
     var foundAmount by remember { mutableStateOf<Long?>(null) }
     var foundMerchant by remember { mutableStateOf("") }
-    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    // Saveable: the camera app can get this process killed while it is in
+    // front, and the result callback still needs the URI afterwards.
+    var pendingCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
 
     val recognizer = remember {
@@ -328,12 +332,22 @@ fun ScanScreen(
     ) { uri ->
         if (uri != null) processUri(uri)
     }
+    // Fallback when the full-size capture intent cannot even launch on this
+    // device (seen on Infinix XOS / Android 17): the preview contract needs
+    // no output URI grant, and the thumbnail is still OCR-able.
+    val cameraPreviewLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicturePreview()
+    ) { bitmap ->
+        if (bitmap != null) processImage(InputImage.fromBitmap(bitmap, 0))
+    }
 
     fun launchCamera() {
         notice = null
-        // Everything is wrapped: on some OEM builds (HyperOS) launching the
-        // camera intent can throw (no camera app, URI grant refused, ...),
-        // and that must surface as a message, never a crash.
+        // Everything is wrapped: on some OEM builds (HyperOS, XOS) launching
+        // the camera intent can throw (no camera app, URI grant refused,
+        // ...), and that must surface as a message, never a crash. A launch
+        // failure is NOT an OCR failure, so it gets its own message instead
+        // of scanFailed, and the preview contract is tried as a fallback.
         val launched = runCatching {
             val dir = File(context.cacheDir, "receipts").apply { mkdirs() }
             val file = File(dir, "receipt_${System.currentTimeMillis()}.jpg")
@@ -342,10 +356,14 @@ fun ScanScreen(
             )
             pendingCameraUri = uri
             cameraLauncher.launch(uri)
-        }.isSuccess
+        }.onFailure { Log.e("UangKuScan", "camera launch failed", it) }.isSuccess
         if (!launched) {
             pendingCameraUri = null
-            failed = true
+            val fallbackLaunched = runCatching {
+                cameraPreviewLauncher.launch(null)
+            }.onFailure { Log.e("UangKuScan", "camera preview launch failed", it) }
+                .isSuccess
+            if (!fallbackLaunched) notice = s.cameraLaunchFailed
         }
     }
 
@@ -355,14 +373,10 @@ fun ScanScreen(
         if (!launched) failed = true
     }
 
-    // Runtime permission popups: CAMERA before opening the camera (declaring
-    // CAMERA in the manifest makes ACTION_IMAGE_CAPTURE require the grant,
-    // and HyperOS enforces it strictly), READ_MEDIA_IMAGES before gallery.
-    val cameraPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) launchCamera() else notice = s.cameraPermissionDenied
-    }
+    // No CAMERA runtime permission: capturing is delegated to the camera
+    // app via ACTION_IMAGE_CAPTURE, which needs no grant as long as CAMERA
+    // is not declared in the manifest (declaring it makes some OEM builds
+    // refuse the intent). Only the gallery needs READ_MEDIA_IMAGES.
     val galleryPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -373,16 +387,7 @@ fun ScanScreen(
         if (scanning) return
         notice = null
         failed = false
-        if (context.checkSelfPermission(Manifest.permission.CAMERA) ==
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            launchCamera()
-        } else {
-            val asked = runCatching {
-                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-            }.isSuccess
-            if (!asked) notice = s.cameraPermissionDenied
-        }
+        launchCamera()
     }
 
     fun onGalleryClicked() {
