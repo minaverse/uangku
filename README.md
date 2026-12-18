@@ -11,7 +11,7 @@
 **Aplikasi money tracker Android yang full offline, tanpa login, tanpa iklan.**
 Catat pemasukan dan pengeluaran, atur budget, kejar target tabungan, dan scan struk langsung di HP kamu.
 
-[![Download APK](https://img.shields.io/badge/Download_APK-v1.0.0-6366F1?style=for-the-badge)](https://github.com/minaverse/uangku/releases/latest)
+[![Download APK](https://img.shields.io/badge/Download_APK-v1.2.0-6366F1?style=for-the-badge)](https://github.com/minaverse/uangku/releases/latest)
 [![Android 14+](https://img.shields.io/badge/Android-14%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/minaverse/uangku/releases/latest)
 [![Offline](https://img.shields.io/badge/100%25-Offline-8B5CF6?style=for-the-badge)](https://github.com/minaverse/uangku)
 
@@ -40,6 +40,7 @@ UangKu adalah money tracker offline tanpa login. Semua data tersimpan lokal di H
 - **Catat transaksi cepat** — tombol + membuka pilihan Tambah Manual, Scan Struk, atau Pindah Saldo; multi-transaksi dalam sekali simpan, kalkulator bawaan, dan transaksi berulang bulanan
 - **Scan struk lokal** — foto atau pilih gambar struk, total dan nama toko dibaca langsung di HP (ML Kit on-device), kamu periksa dulu sebelum disimpan
 - **Laporan keuangan** — periode Bulan/Kuartal/Tahun, perbandingan periode sebelumnya, grafik arus kas 6 bulan, pengeluaran terbesar, insight lokal, ekspor CSV
+- **Total Aset & Komposisi Aset** — kartu total aset dan donut komposisi per dompet di tab Laporan, di atas laporan pemasukan/pengeluaran bulanan
 - **Budget** — batas bulanan total dan per kategori dengan progress bar dan peringatan saat mendekati batas
 - **Target Tabungan** — bikin goal, setor dan tarik dari dompet, progress dan estimasi waktu tercapai
 - **Tantangan Hemat di Home** — tantangan hemat mingguan/bulanan untuk kategori yang boros, langsung terlihat di Home di bawah Target Tabungan
@@ -49,6 +50,8 @@ UangKu adalah money tracker offline tanpa login. Semua data tersimpan lokal di H
 - **Tema Kartu** — pilihan warna, wallpaper foto sendiri dengan crop presisi, efek gradient liquid glass yang bisa dimatikan (tampilan flat seperti semula), dan avatar profil custom dari foto
 - **Bahasa Indonesia / English** dan **tampilan Terang / Gelap / mengikuti Sistem**
 - **Kunci aplikasi** dengan PIN, sembunyikan saldo (menetap sampai kamu tampilkan lagi), backup dan restore data lokal (JSON)
+- **Import mutasi bank & e-wallet** — dari PDF, CSV, atau gambar, diperiksa dulu sebelum disimpan
+- **Biometric unlock**, edit dompet, dan multi-currency
 - **Kontak support** langsung dari aplikasi via Telegram [Minaverse Dev](https://t.me/minaverse_dev)
 - **Full offline tanpa login** — tidak ada izin internet, semua data tersimpan di HP kamu
 
@@ -56,25 +59,23 @@ UangKu adalah money tracker offline tanpa login. Semua data tersimpan lokal di H
 
 Unduh APK terbaru dari halaman Release:
 
-**[Download UangKu v1.0.0](https://github.com/minaverse/uangku/releases/latest)**
+**[Download UangKu v1.2.0](https://github.com/minaverse/uangku/releases/latest)**
 
 Syarat: **Android 14 ke atas**. Ukuran APK sekitar 24 MB. Install langsung menimpa versi sebelumnya, data tetap aman.
 
 ## Canary
 
-Versi canary adalah build prerelease untuk mencoba fitur baru sebelum masuk stable. Download stable v1.0.0 di atas tetap pilihan utama untuk pemakaian harian.
+Versi canary adalah build prerelease untuk mencoba fitur baru sebelum masuk stable. Download stable v1.2.0 di atas tetap pilihan utama untuk pemakaian harian.
 
 **[Download UangKu v1.1.0-canary.1 (pre-release)](https://github.com/minaverse/uangku/releases/tag/v1.1.0-canary.1)**
 
-Fitur baru di canary:
+Fitur khusus canary:
 
 - **Auto-detect transaksi** dari notifikasi bank dan e-wallet, masuk antrean review sebelum disimpan
-- **Import mutasi bank** dari PDF, CSV, atau gambar
-- **Biometric unlock**, edit dompet, dan multi-currency
 
 Peringatan risiko:
 
-- Build canary menimpa versi stable dan data stable terbawa. Balik ke stable tidak bisa install langsung karena versionCode lebih rendah, perlu uninstall atau tunggu stable berikutnya. Backup data dulu sebelum install.
+- Canary terinstall berdampingan dengan stable sebagai aplikasi terpisah, dengan data terpisah. Data stable tidak terbawa ke canary.
 - Fitur auto-detect membaca notifikasi bank dan e-wallet di perangkat. Karena itu Google Play Protect bisa memblokir install dari luar Play Store dan izin notifikasi perlu diizinkan lewat Setelan Terbatas. Ini perilaku normal untuk izin sensitif yang sering disalahgunakan malware.
 - Data tetap lokal di HP, tidak ada yang dikirim ke server, dan tidak ada transaksi yang tersimpan otomatis tanpa review kamu.
 
