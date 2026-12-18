@@ -52,6 +52,24 @@ Unduh APK terbaru dari halaman Release:
 
 Syarat: **Android 14 ke atas**. Ukuran APK sekitar 24 MB. Install langsung menimpa versi sebelumnya, data tetap aman.
 
+## Canary
+
+Versi canary adalah build prerelease untuk mencoba fitur baru sebelum masuk stable. Download stable v1.0.0 di atas tetap pilihan utama untuk pemakaian harian.
+
+**[Download UangKu v1.1.0-canary.1 (pre-release)](https://github.com/minaverse/uangku/releases/tag/v1.1.0-canary.1)**
+
+Fitur baru di canary:
+
+- **Auto-detect transaksi** dari notifikasi bank dan e-wallet, masuk antrean review sebelum disimpan
+- **Import mutasi bank** dari PDF, CSV, atau gambar
+- **Biometric unlock**, edit dompet, dan multi-currency
+
+Peringatan risiko:
+
+- Build canary menimpa versi stable dan data stable terbawa. Balik ke stable tidak bisa install langsung karena versionCode lebih rendah, perlu uninstall atau tunggu stable berikutnya. Backup data dulu sebelum install.
+- Fitur auto-detect membaca notifikasi bank dan e-wallet di perangkat. Karena itu Google Play Protect bisa memblokir install dari luar Play Store dan izin notifikasi perlu diizinkan lewat Setelan Terbatas. Ini perilaku normal untuk izin sensitif yang sering disalahgunakan malware.
+- Data tetap lokal di HP, tidak ada yang dikirim ke server, dan tidak ada transaksi yang tersimpan otomatis tanpa review kamu.
+
 ## Teknologi
 
 - Kotlin + Jetpack Compose (Material 3)
