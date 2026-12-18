@@ -22,6 +22,8 @@ Catat pemasukan dan pengeluaran, atur budget, kejar target tabungan, dan scan st
 
 </div>
 
+https://github.com/user-attachments/assets/bb24d44b-4287-48a8-ac05-ed5305c34c32
+
 ## Tampilan
 
 <table align="center"><tr>
