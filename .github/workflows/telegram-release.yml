@@ -1,0 +1,26 @@
+name: Telegram Release Post
+on:
+  release:
+    types: [published]
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post to Telegram channel
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: "@minaverse_dev"
+          TAG: ${{ github.event.release.tag_name }}
+          NAME: ${{ github.event.release.name }}
+          BODY: ${{ github.event.release.body }}
+          URL: ${{ github.event.release.html_url }}
+          PRE: ${{ github.event.release.prerelease }}
+        run: |
+          KIND="Stable"
+          if [ "$PRE" = "true" ]; then KIND="Canary"; fi
+          TEXT="UangKu $TAG ($KIND) rilis!
+
+          $BODY
+
+          Download: $URL"
+          curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" -d chat_id="$CHAT_ID" --data-urlencode text="$TEXT"
