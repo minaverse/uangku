@@ -24,4 +24,4 @@ jobs:
 
           Download: $URL"
           TEXT="${TEXT:0:1000}"
-          curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto" -d chat_id="$CHAT_ID" --data-urlencode photo="https://raw.githubusercontent.com/minaverse/uangku/main/docs/screenshots/p-home.png" --data-urlencode caption="$TEXT"
+          curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto" -d chat_id="$CHAT_ID" --data-urlencode photo="https://raw.githubusercontent.com/minaverse/uangku/main/docs/release-banner.png" --data-urlencode caption="$TEXT"
