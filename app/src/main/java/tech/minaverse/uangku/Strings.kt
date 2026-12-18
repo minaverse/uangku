@@ -103,6 +103,8 @@ class AppStrings {
     lateinit var safeBudgetInfo: (String) -> String
     lateinit var transactionsShown: (Int) -> String
     lateinit var searchTransactions: String
+    lateinit var filterType: String
+    lateinit var filterDate: String
     lateinit var all: String
     lateinit var newest: String
     lateinit var oldest: String
@@ -172,6 +174,7 @@ class AppStrings {
     lateinit var pinActive: String
     lateinit var changePin: String
     lateinit var backupData: String
+    lateinit var backupSubtitle: String
     lateinit var backupDescription: String
     lateinit var export: String
     lateinit var import: String
@@ -222,6 +225,25 @@ class AppStrings {
     lateinit var themeLight: String
     lateinit var themeDark: String
     lateinit var themeSystem: String
+    lateinit var balanceCardTheme: String
+    lateinit var balanceCardThemeHint: String
+    lateinit var glassEffect: String
+    lateinit var glassEffectHint: String
+    lateinit var balanceThemeIndigo: String
+    lateinit var balanceThemeOcean: String
+    lateinit var balanceThemeEmerald: String
+    lateinit var balanceThemeSunset: String
+    lateinit var balanceThemeRose: String
+    lateinit var balanceThemeMidnight: String
+    lateinit var balanceThemeCustom: String
+    lateinit var customWallpaperPick: String
+    lateinit var customWallpaperChange: String
+    lateinit var customWallpaperRemove: String
+    lateinit var customWallpaperHint: String
+    lateinit var cropWallpaperTitle: String
+    lateinit var cropWallpaperHint: String
+    lateinit var cropWallpaperZoom: String
+    lateinit var cropWallpaperFailed: String
     lateinit var reportTitle: String
     lateinit var exportCsv: String
     lateinit var previousPeriod: String
@@ -291,8 +313,25 @@ class AppStrings {
     lateinit var enterPin: String
     lateinit var wrongPin: String
 
+    /** Display name for a Total Saldo card gradient theme. */
+    fun balanceCardThemeName(theme: BalanceCardTheme): String = when (theme) {
+        BalanceCardTheme.INDIGO -> balanceThemeIndigo
+        BalanceCardTheme.OCEAN -> balanceThemeOcean
+        BalanceCardTheme.EMERALD -> balanceThemeEmerald
+        BalanceCardTheme.SUNSET -> balanceThemeSunset
+        BalanceCardTheme.ROSE -> balanceThemeRose
+        BalanceCardTheme.MIDNIGHT -> balanceThemeMidnight
+        BalanceCardTheme.CUSTOM -> balanceThemeCustom
+    }
+
     /** Display name for a category; default categories translate, custom stay as-is. */
     lateinit var editName: String
+    lateinit var editProfile: String
+    lateinit var chooseAvatar: String
+    lateinit var avatarInitial: String
+    lateinit var avatarPhoto: String
+    lateinit var cropAvatarTitle: String
+    lateinit var cropAvatarHint: String
     lateinit var chooseWallet: String
     lateinit var goalsTitle: String
     lateinit var goalsSubtitle: String
@@ -468,7 +507,9 @@ val IdStrings = AppStrings().apply {
     almostBudgetWarning = { "Hampir mencapai budget, sisa $it." }
     safeBudgetInfo = { "Masih aman, sisa $it untuk bulan ini." }
     transactionsShown = { "$it transaksi ditampilkan" }
-    searchTransactions = "Cari deskripsi, kategori, atau dompet"
+    searchTransactions = "Cari transaksi"
+    filterType = "Tipe"
+    filterDate = "Tanggal"
     all = "Semua"
     newest = "Terbaru"
     oldest = "Terlama"
@@ -538,6 +579,7 @@ val IdStrings = AppStrings().apply {
     pinActive = "PIN aktif."
     changePin = "Ubah PIN"
     backupData = "Backup Data"
+    backupSubtitle = "Ekspor atau impor file JSON"
     backupDescription = "Simpan salinan data sebagai file JSON, atau pulihkan dari file backup UangKu. " +
         "Backup mencakup dompet, transaksi, budget, dan transaksi berulang. " +
         "Memulihkan backup akan mengganti semua data saat ini; file yang rusak " +
@@ -545,7 +587,7 @@ val IdStrings = AppStrings().apply {
     export = "Ekspor"
     import = "Impor"
     aboutUangKu = "Tentang UangKu"
-    aboutDescription = "v0.5.0 — pencatat keuangan pribadi yang full offline, tanpa login. " +
+    aboutDescription = "v1.0.0 — pencatat keuangan pribadi yang full offline, tanpa login. " +
         "Semua data tersimpan di perangkat ini saja."
     deleteAllData = "Hapus Semua Data"
     backupSaved = "Backup tersimpan."
@@ -594,6 +636,25 @@ val IdStrings = AppStrings().apply {
     themeLight = "Terang"
     themeDark = "Gelap"
     themeSystem = "Sistem"
+    balanceCardTheme = "Tema Kartu"
+    balanceCardThemeHint = "Gradien kartu saldo di Home dan widget"
+    glassEffect = "Efek Gradient"
+    glassEffectHint = "Kartu jadi gradien transparan liquid glass"
+    balanceThemeIndigo = "Indigo"
+    balanceThemeOcean = "Samudra"
+    balanceThemeEmerald = "Zamrud"
+    balanceThemeSunset = "Senja"
+    balanceThemeRose = "Mawar"
+    balanceThemeMidnight = "Tengah Malam"
+    balanceThemeCustom = "Custom Wallpaper"
+    customWallpaperPick = "Pilih foto dari galeri"
+    customWallpaperChange = "Ganti foto"
+    customWallpaperRemove = "Hapus wallpaper"
+    customWallpaperHint = "Foto tersimpan di HP ini saja, tidak ikut backup JSON. Widget tetap memakai tema gradien."
+    cropWallpaperTitle = "Atur Wallpaper"
+    cropWallpaperHint = "Geser foto dan cubit atau pakai slider untuk zoom. Bagian di dalam bingkai adalah yang tampil di kartu."
+    cropWallpaperZoom = "Zoom"
+    cropWallpaperFailed = "Foto tidak bisa dibuka, coba foto lain ya."
     reportTitle = "Laporan"
     exportCsv = "Ekspor CSV"
     previousPeriod = "Periode sebelumnya"
@@ -664,6 +725,12 @@ val IdStrings = AppStrings().apply {
     enterPin = "Masukkan PIN 4 digit untuk membuka UangKu."
     wrongPin = "PIN salah, coba lagi ya."
     editName = "Edit Nama"
+    editProfile = "Edit Profil"
+    chooseAvatar = "Pilih Avatar"
+    avatarInitial = "Inisial"
+    avatarPhoto = "Foto"
+    cropAvatarTitle = "Atur Avatar"
+    cropAvatarHint = "Geser foto dan cubit atau pakai slider untuk zoom. Bagian di dalam lingkaran adalah avatar kamu."
     chooseWallet = "Pilih Dompet"
     goalsTitle = "Target Tabungan"
     goalsSubtitle = "Sisihkan uang buat impianmu"
@@ -722,7 +789,7 @@ val IdStrings = AppStrings().apply {
     reminderTime = "Jam pengingat"
     reminderPermissionNeeded = "Izin notifikasi dibutuhkan buat pengingat."
     supportTitle = "Kontak Support"
-    supportSubtitle = "Ada kendala atau masukan? Chat aku di Telegram"
+    supportSubtitle = "Gabung channel Telegram kami"
     githubLabel = "GitHub"
     websiteLabel = "Website"
 }
@@ -821,7 +888,9 @@ val EnStrings = AppStrings().apply {
     almostBudgetWarning = { "Almost at the budget, $it left." }
     safeBudgetInfo = { "Still safe, $it left for this month." }
     transactionsShown = { "$it transactions shown" }
-    searchTransactions = "Search description, category, or wallet"
+    searchTransactions = "Search transactions"
+    filterType = "Type"
+    filterDate = "Date"
     all = "All"
     newest = "Newest"
     oldest = "Oldest"
@@ -891,6 +960,7 @@ val EnStrings = AppStrings().apply {
     pinActive = "PIN is active."
     changePin = "Change PIN"
     backupData = "Data Backup"
+    backupSubtitle = "Export or import a JSON file"
     backupDescription = "Save a copy of your data as a JSON file, or restore from a UangKu backup file. " +
         "The backup includes wallets, transactions, budgets, and recurring transactions. " +
         "Restoring a backup replaces all current data; a damaged file " +
@@ -898,7 +968,7 @@ val EnStrings = AppStrings().apply {
     export = "Export"
     import = "Import"
     aboutUangKu = "About UangKu"
-    aboutDescription = "v0.5.0 — a personal finance tracker that is fully offline, no login. " +
+    aboutDescription = "v1.0.0 — a personal finance tracker that is fully offline, no login. " +
         "All data stays on this device only."
     deleteAllData = "Delete All Data"
     backupSaved = "Backup saved."
@@ -947,6 +1017,25 @@ val EnStrings = AppStrings().apply {
     themeLight = "Light"
     themeDark = "Dark"
     themeSystem = "System"
+    balanceCardTheme = "Card Theme"
+    balanceCardThemeHint = "Gradient of the balance card on Home and the widget"
+    glassEffect = "Gradient Effect"
+    glassEffectHint = "Cards become translucent liquid-glass gradients"
+    balanceThemeIndigo = "Indigo"
+    balanceThemeOcean = "Ocean"
+    balanceThemeEmerald = "Emerald"
+    balanceThemeSunset = "Sunset"
+    balanceThemeRose = "Rose"
+    balanceThemeMidnight = "Midnight"
+    balanceThemeCustom = "Custom Wallpaper"
+    customWallpaperPick = "Pick a photo from gallery"
+    customWallpaperChange = "Change photo"
+    customWallpaperRemove = "Remove wallpaper"
+    customWallpaperHint = "The photo stays on this phone only and is not included in the JSON backup. The widget keeps the gradient theme."
+    cropWallpaperTitle = "Adjust Wallpaper"
+    cropWallpaperHint = "Drag the photo and pinch or use the slider to zoom. What is inside the frame is what shows on the card."
+    cropWallpaperZoom = "Zoom"
+    cropWallpaperFailed = "That photo could not be opened, try another one."
     reportTitle = "Report"
     exportCsv = "Export CSV"
     previousPeriod = "Previous period"
@@ -1017,6 +1106,12 @@ val EnStrings = AppStrings().apply {
     enterPin = "Enter your 4-digit PIN to open UangKu."
     wrongPin = "Wrong PIN, please try again."
     editName = "Edit Name"
+    editProfile = "Edit Profile"
+    chooseAvatar = "Choose Avatar"
+    avatarInitial = "Initial"
+    avatarPhoto = "Photo"
+    cropAvatarTitle = "Adjust Avatar"
+    cropAvatarHint = "Drag the photo and pinch or use the slider to zoom. What is inside the circle is your avatar."
     chooseWallet = "Choose Wallet"
     goalsTitle = "Savings Goals"
     goalsSubtitle = "Set money aside for your dreams"
@@ -1075,7 +1170,7 @@ val EnStrings = AppStrings().apply {
     reminderTime = "Reminder time"
     reminderPermissionNeeded = "Notification permission is needed for reminders."
     supportTitle = "Support Contact"
-    supportSubtitle = "Having trouble or feedback? Chat me on Telegram"
+    supportSubtitle = "Join our Telegram channel"
     githubLabel = "GitHub"
     websiteLabel = "Website"
 }

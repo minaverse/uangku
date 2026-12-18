@@ -1,16 +1,20 @@
 package tech.minaverse.uangku
 
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,12 +22,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
-import androidx.compose.material3.Icon
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,13 +40,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.YearMonth
@@ -112,6 +124,266 @@ fun formatNumber(value: Long): String {
 }
 
 fun formatRupiah(value: Long): String = "Rp " + formatNumber(value)
+
+/**
+ * Compact rupiah for tight spots (donut centers): "Rp 1,25 jt" /
+ * "Rp 1.25M". Only used when the full amount cannot fit even shrunk;
+ * the exact figure stays visible in the legend/list next to it.
+ * Indonesian units: rb (ribu), jt (juta), M (miliar), T (triliun).
+ * English units: K, M, B, T. Values below 1.000 stay exact.
+ */
+fun formatRupiahCompact(value: Long, english: Boolean = false): String {
+    val sign = if (value < 0) "-" else ""
+    val abs = kotlin.math.abs(value).toDouble()
+    if (abs < 1_000.0) return sign + formatRupiah(kotlin.math.abs(value))
+    val units = if (english) {
+        listOf(1e12 to "T", 1e9 to "B", 1e6 to "M", 1e3 to "K")
+    } else {
+        listOf(1e12 to "T", 1e9 to "M", 1e6 to "jt", 1e3 to "rb")
+    }
+    var index = units.indexOfFirst { abs >= it.first }
+    while (true) {
+        val (divisor, suffix) = units[index]
+        val scaled = abs / divisor
+        val decimals = when {
+            scaled < 10.0 -> 2
+            scaled < 100.0 -> 1
+            else -> 0
+        }
+        val factor = when (decimals) { 2 -> 100.0; 1 -> 10.0; else -> 1.0 }
+        val rounded = kotlin.math.round(scaled * factor) / factor
+        // 999.999 -> "1.000 rb" reads worse than promoting to "1 jt".
+        if (rounded >= 1_000.0 && index > 0) {
+            index--
+            continue
+        }
+        var number = "%.${decimals}f".format(java.util.Locale.US, rounded)
+        if (number.contains('.')) {
+            number = number.trimEnd('0').trimEnd('.')
+        }
+        if (!english) number = number.replace('.', ',')
+        return "${sign}Rp $number $suffix"
+    }
+}
+
+// ---------------- card surfaces + gradient-card accents ----------------
+// Gradient Effect toggle (Karina's pick):
+//  OFF = public-version look: plain cards are SOLID surface with a
+//        soft shadow and thin border, gradient cards are clean.
+//  ON  = plain cards become translucent liquid glass: a clearly
+//        visible indigo/violet/sky gradient (thick, not the old
+//        near-invisible tint), specular sheen + bubbles inside,
+//        bright glass edge border, ambient gradient behind the app
+//        so the translucency reads. Gradient cards keep bubbles.
+
+/**
+ * Plain-card fill. OFF: solid surface (public style). ON: translucent
+ * multi-stop gradient with saturated pastel (light) / deep indigo
+ * (dark) stops, alpha 0.72-0.92 so the ambient background tints
+ * through while text stays readable (see withGlass text darkening).
+ */
+fun Palette.glassCardBrush(): Brush =
+    if (!glassEnabled) Brush.verticalGradient(listOf(surface, surface))
+    else if (!isDark) Brush.linearGradient(
+        listOf(
+            Color(0xFFDCE6FF).copy(alpha = 0.88f),
+            Color(0xFFC9D4FF).copy(alpha = 0.72f),
+            Color(0xFFE2D9FF).copy(alpha = 0.78f),
+            Color(0xFFD8F1FF).copy(alpha = 0.84f)
+        )
+    ) else Brush.linearGradient(
+        listOf(
+            Color(0xFF2E3568).copy(alpha = 0.92f),
+            Color(0xFF232B57).copy(alpha = 0.88f),
+            Color(0xFF382C66).copy(alpha = 0.90f),
+            Color(0xFF1D2A52).copy(alpha = 0.92f)
+        )
+    )
+
+/**
+ * Plain-card border. OFF: solid thin palette border. ON: bright glass
+ * edge — near-white specular at the top-left fading through primary
+ * and violet, like light catching a glass rim.
+ */
+fun Palette.glassBorderBrush(): Brush =
+    if (!glassEnabled) Brush.linearGradient(listOf(border, border))
+    else if (!isDark) Brush.linearGradient(
+        listOf(
+            Color.White.copy(alpha = 0.95f),
+            primary.copy(alpha = 0.38f),
+            violet.copy(alpha = 0.34f),
+            Color.White.copy(alpha = 0.60f)
+        )
+    ) else Brush.linearGradient(
+        listOf(
+            Color.White.copy(alpha = 0.42f),
+            primary.copy(alpha = 0.50f),
+            violet.copy(alpha = 0.45f),
+            Color.White.copy(alpha = 0.20f)
+        )
+    )
+
+/**
+ * Ambient app background. OFF: solid palette bg (public style). ON: a
+ * soft indigo/violet/sky wash behind everything, so translucent glass
+ * cards pick up color and visibly float over it while scrolling.
+ */
+fun Palette.glassBackgroundBrush(): Brush =
+    if (!glassEnabled) Brush.verticalGradient(listOf(bg, bg))
+    else if (!isDark) Brush.linearGradient(
+        listOf(
+            Color(0xFFF2F4FF), Color(0xFFE3E9FF),
+            Color(0xFFF1EAFE), Color(0xFFE2F3FF)
+        )
+    ) else Brush.linearGradient(
+        listOf(
+            Color(0xFF0F1222), Color(0xFF181D3D),
+            Color(0xFF201638), Color(0xFF0E1B33)
+        )
+    )
+
+/** Frosted pill/stat sitting on a saturated gradient card. */
+@Composable
+fun Modifier.glassOnGradient(
+    shape: RoundedCornerShape,
+    publicAlpha: Float = 0.20f
+): Modifier =
+    if (!LocalPalette.current.glassEnabled) {
+        // Exact public pill: flat white alpha, no border.
+        this.clip(shape)
+            .background(Color.White.copy(alpha = publicAlpha))
+    } else this.clip(shape)
+        .background(
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.26f),
+                    Color.White.copy(alpha = 0.12f)
+                )
+            )
+        )
+        .border(
+            1.dp,
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.38f),
+                    Color.White.copy(alpha = 0.12f)
+                )
+            ),
+            shape
+        )
+
+/**
+ * Pastel tint for icon wells/chips on plain surfaces. [strength]
+ * scales the tint alpha (1f = icon-well strength). OFF: flat solid
+ * tint (public style). ON: slightly deeper tint with a bright glass
+ * rim so wells read as frosted glass on the gradient cards.
+ */
+@Composable
+fun Modifier.glassTint(
+    tint: Color,
+    shape: RoundedCornerShape,
+    strength: Float = 1f,
+    flat: Color? = null
+): Modifier {
+    val p = LocalPalette.current
+    return if (!p.glassEnabled) {
+        // OFF must match public exactly: callers pass the public flat
+        // color (lavender / surface / navActive / soft tint).
+        this.clip(shape)
+            .background(flat ?: tint.copy(alpha = (0.14f * strength).coerceIn(0f, 1f)))
+    } else {
+        this.clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        tint.copy(alpha = (0.30f * strength).coerceIn(0f, 1f)),
+                        tint.copy(alpha = (0.16f * strength).coerceIn(0f, 1f))
+                    )
+                )
+            )
+            .border(
+                1.dp,
+                Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = if (p.isDark) 0.30f else 0.65f),
+                        tint.copy(alpha = 0.35f)
+                    )
+                ),
+                shape
+            )
+    }
+}
+
+/**
+ * Lavender panel (report/goals/scan style cards). OFF: solid lavender,
+ * public style. ON: deeper translucent indigo/violet/sky glass with
+ * the bright glass edge, matching AppCard but more saturated.
+ */
+@Composable
+fun Modifier.glassPanel(shape: RoundedCornerShape = RoundedCornerShape(24.dp)): Modifier {
+    val p = LocalPalette.current
+    return if (!p.glassEnabled) {
+        this.clip(shape)
+            .background(p.lavender)
+    } else {
+        this.clip(shape)
+            .background(
+                if (!p.isDark) Brush.linearGradient(
+                    listOf(
+                        Color(0xFFD3DCFF).copy(alpha = 0.90f),
+                        Color(0xFFE6DCFF).copy(alpha = 0.85f),
+                        Color(0xFFCDEBFF).copy(alpha = 0.88f)
+                    )
+                ) else Brush.linearGradient(
+                    listOf(
+                        Color(0xFF333B73).copy(alpha = 0.92f),
+                        Color(0xFF3D2F6E).copy(alpha = 0.90f),
+                        Color(0xFF1E3460).copy(alpha = 0.92f)
+                    )
+                )
+            )
+            .border(1.5.dp, p.glassBorderBrush(), shape)
+    }
+}
+
+/**
+ * One bubble/orb accent on a gradient card, public style: a flat
+ * white circle at a clearly visible alpha (the old radial fade to
+ * ~0.01 was too thin to see). Always drawn on gradient cards in
+ * both toggle modes, like public 0.4.0; the Gradient Effect toggle
+ * only controls white-card liquid glass, background and nav.
+ */
+@Composable
+fun GradientBubble(size: Int, x: Int, y: Int, alpha: Float = 0.14f) {
+    Box(
+        modifier = Modifier
+            .size(size.dp)
+            .offset(x = x.dp, y = y.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = alpha))
+    )
+}
+
+/**
+ * Soft sheen across the top of a gradient card, always drawn like
+ * the bubbles. Call inside the card's Box, before
+ * the content column.
+ */
+@Composable
+fun BoxScope.GradientSheen() {
+    if (!LocalPalette.current.glassEnabled) return
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .fillMaxHeight(0.55f)
+            .align(Alignment.TopCenter)
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.14f), Color.Transparent)
+                )
+            )
+    )
+}
 
 fun formatSignedRupiah(tx: Tx): String = when (tx.type) {
     TxType.INCOME -> "+" + formatRupiah(tx.amount)
@@ -218,13 +490,94 @@ private class ExprParser(private val s: String) {
 @Composable
 fun AppCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val p = LocalPalette.current
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = p.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, p.border),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    if (!p.glassEnabled) {
+        // Gradient OFF = public 0.4.0 verbatim: Material Card,
+        // solid surface, 1.dp border, 1.dp elevation.
+        Card(
+            modifier = modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = p.surface),
+            border = androidx.compose.foundation.BorderStroke(1.dp, p.border),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) { content() }
+        }
+        return
+    }
+    // OFF: public-version card — solid surface, soft shadow, thin
+    // border. ON: translucent liquid-glass gradient with sheen and
+    // bubbles inside and a bright glass edge. Plain Box (not Material
+    // Card) in both modes; the glass shadow is indigo-tinted and
+    // shallow so it never shows through the translucent fill as the
+    // old gray frame.
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = when {
+                    // Public AppCard is a Material Card at 1.dp elevation;
+                    // a plain Box shadow renders far heavier, so OFF stays
+                    // at 1.dp with faint shadow colors below for flat look.
+                    !p.glassEnabled -> 1.dp
+                    p.isDark -> 2.dp
+                    else -> 5.dp
+                },
+                shape = RoundedCornerShape(24.dp),
+                ambientColor = if (p.glassEnabled) {
+                    p.primary.copy(alpha = 0.25f)
+                } else Color.Black.copy(alpha = 0.04f),
+                spotColor = if (p.glassEnabled) {
+                    p.primary.copy(alpha = 0.45f)
+                } else Color.Black.copy(alpha = 0.06f)
+            )
+            .clip(RoundedCornerShape(24.dp))
+            .background(p.glassCardBrush())
+            .border(
+                if (p.glassEnabled) 1.5.dp else 1.dp,
+                p.glassBorderBrush(),
+                RoundedCornerShape(24.dp)
+            )
     ) {
+        if (p.glassEnabled) {
+            // Specular sheen across the top half.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.5f)
+                    .align(Alignment.TopCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(
+                                    alpha = if (p.isDark) 0.16f else 0.45f
+                                ),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
+            // Bubbles behind the content, clipped by the card shape.
+            Box(
+                modifier = Modifier
+                    .size(130.dp)
+                    .align(Alignment.TopEnd)
+                    .offset(x = 42.dp, y = (-52).dp)
+                    .clip(CircleShape)
+                    .background(
+                        Color.White.copy(alpha = if (p.isDark) 0.08f else 0.32f)
+                    )
+            )
+            Box(
+                modifier = Modifier
+                    .size(92.dp)
+                    .align(Alignment.BottomStart)
+                    .offset(x = (-30).dp, y = 40.dp)
+                    .clip(CircleShape)
+                    .background(
+                        p.primary.copy(alpha = if (p.isDark) 0.20f else 0.12f)
+                    )
+            )
+        }
         Column(modifier = Modifier.padding(20.dp)) { content() }
     }
 }
@@ -241,8 +594,7 @@ fun SectionTitle(title: String, actionText: String? = null, onAction: (() -> Uni
         if (actionText != null && onAction != null) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(p.lavender)
+                    .glassTint(p.primary, RoundedCornerShape(50), strength = 0.65f, flat = p.lavender)
                     .clickable { onAction() }
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
@@ -256,22 +608,49 @@ fun SectionTitle(title: String, actionText: String? = null, onAction: (() -> Uni
 }
 
 @Composable
-fun AvatarCircle(name: String, size: Int = 48, onGradient: Boolean = false) {
+fun AvatarCircle(
+    name: String, size: Int = 48, onGradient: Boolean = false,
+    avatar: String = AvatarPackage.INITIAL
+) {
     val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "U"
+    val option = AvatarPackage.option(avatar)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val photo = remember(avatar) {
+        if (AvatarPackage.isPhoto(avatar)) {
+            runCatching<androidx.compose.ui.graphics.ImageBitmap?> {
+                android.graphics.BitmapFactory.decodeFile(
+                    AvatarPackage.photoFile(context).absolutePath
+                )?.asImageBitmap()
+            }.getOrNull()
+        } else null
+    }
     Box(
         modifier = Modifier
             .size(size.dp)
             .clip(CircleShape)
             .then(
-                if (onGradient) Modifier.background(Color.White.copy(alpha = 0.22f))
-                else Modifier.background(PrimaryGradient)
-            ),
+                when {
+                    photo != null -> Modifier
+                    option != null -> Modifier.background(AvatarPackage.brush(option))
+                    onGradient -> Modifier.glassOnGradient(RoundedCornerShape(50), publicAlpha = 0.22f)
+                    else -> Modifier.background(PrimaryGradient)
+                }
+            )
+            .then(if (LocalPalette.current.glassEnabled) Modifier.border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape) else Modifier),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            initial, color = Color.White,
-            fontSize = (size * 0.42f).sp, fontWeight = FontWeight.Bold
-        )
+        when {
+            photo != null -> androidx.compose.foundation.Image(
+                bitmap = photo, contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.size(size.dp)
+            )
+            option != null -> AvatarArtwork(option, size)
+            else -> Text(
+                initial, color = Color.White,
+                fontSize = (size * 0.42f).sp, fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 
@@ -287,8 +666,10 @@ fun CategoryIcon(
     Box(
         modifier = Modifier
             .size(size.dp)
-            .clip(RoundedCornerShape((size * 0.34f).dp))
-            .background(categoryColor(categoryId).copy(alpha = 0.14f)),
+            .glassTint(
+                categoryColor(categoryId),
+                RoundedCornerShape((size * 0.34f).dp)
+            ),
         contentAlignment = Alignment.Center
     ) {
         if (vector != null) {
@@ -311,8 +692,17 @@ fun SoftIconCircle(
     size: Int = 44,
     tint: Color = PrimaryIndigo
 ) {
+    val p = LocalPalette.current
     Box(
-        modifier = Modifier.size(size.dp).clip(CircleShape).background(background),
+        modifier = Modifier
+            .size(size.dp)
+            // Surface-white wells stay mostly opaque so they still read
+            // as a raised disc on lavender panels; tinted wells go glassy.
+            .glassTint(
+                background, RoundedCornerShape(50),
+                strength = if (background == p.surface) 3.8f else 3.6f,
+                flat = background
+            ),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -336,7 +726,9 @@ fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            modifier = Modifier.size(72.dp).clip(CircleShape).background(p.lavender),
+            modifier = Modifier
+                .size(72.dp)
+                .glassTint(p.primary, RoundedCornerShape(50), strength = 0.8f, flat = p.lavender),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -357,6 +749,7 @@ fun EmptyState(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(PrimaryGradient)
+                    .border(1.dp, Color.White.copy(alpha = 0.40f), RoundedCornerShape(50))
                     .clickable { onCta() }
                     .padding(horizontal = 20.dp, vertical = 10.dp)
             ) {
@@ -382,12 +775,35 @@ fun GradientButton(
             .shadow(if (enabled) 10.dp else 0.dp, RoundedCornerShape(18.dp))
             .clip(RoundedCornerShape(18.dp))
             .background(
-                if (enabled) PrimaryGradient
-                else Brush.linearGradient(listOf(p.textMuted, p.textMuted))
+                when {
+                    !enabled -> Brush.linearGradient(listOf(p.textMuted, p.textMuted))
+                    else -> PrimaryGradient
+                }
+            )
+            .then(
+                if (p.glassEnabled) Modifier.border(
+                    1.dp,
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.03f))
+                    ),
+                    RoundedCornerShape(18.dp)
+                ) else Modifier
             )
             .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center
     ) {
+        // Glass sheen across the top half.
+        if (p.glassEnabled) Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(28.dp)
+                .align(Alignment.TopCenter)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.16f), Color.Transparent)
+                    )
+                )
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
                 Icon(
@@ -413,8 +829,7 @@ fun SoftButton(
     Box(
         modifier = modifier
             .height(50.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(p.lavender)
+            .glassTint(p.primary, RoundedCornerShape(16.dp), strength = 0.7f, flat = p.lavender)
             .clickable { onClick() }
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center
@@ -509,7 +924,8 @@ fun ChoiceChip(
             .clip(RoundedCornerShape(50))
             .then(
                 if (selected) Modifier.background(PrimaryGradient)
-                else Modifier.background(p.chipBg).border(1.dp, p.border, RoundedCornerShape(50))
+                    .border(1.dp, Color.White.copy(alpha = 0.40f), RoundedCornerShape(50))
+                else Modifier.glassTint(p.primary, RoundedCornerShape(50), strength = 0.45f, flat = p.lavender)
             )
             .clickable { onClick() }
             .padding(horizontal = 16.dp, vertical = 9.dp)
@@ -545,7 +961,9 @@ fun QuickAction(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            modifier = Modifier.size(58.dp).clip(CircleShape).background(background),
+            modifier = Modifier
+                .size(58.dp)
+                .glassTint(background, RoundedCornerShape(50), strength = 3.4f, flat = background),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -567,7 +985,11 @@ fun AppProgressBar(fraction: Float, color: Color, height: Int = 10) {
             .fillMaxWidth()
             .height(height.dp)
             .clip(RoundedCornerShape(50))
-            .background(p.track)
+            .background(
+                Brush.horizontalGradient(
+                    listOf(p.track.copy(alpha = 0.65f), p.track)
+                )
+            )
     ) {
         if (fraction > 0f) {
             Box(
@@ -575,7 +997,11 @@ fun AppProgressBar(fraction: Float, color: Color, height: Int = 10) {
                     .fillMaxWidth(fraction.coerceIn(0.02f, 1f))
                     .height(height.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(color)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(color.copy(alpha = 0.72f), color)
+                        )
+                    )
             )
         }
     }
@@ -609,6 +1035,120 @@ fun DonutChart(slices: List<Pair<Long, Color>>, modifier: Modifier = Modifier, s
             )
             start += sweep
         }
+    }
+}
+
+/**
+ * Single-line text that shrinks step by step until it fits [maxWidthDp],
+ * then (optionally) falls back to a shorter [fallbackText] at the
+ * largest size that fits that. Used for donut centers, where the ring
+ * leaves only ~56% of the chart diameter for the amount: a long
+ * "Rp 12.345.678" first shrinks 14sp -> 10sp and only then compacts
+ * to "Rp 12,35 jt", so it never touches or crosses the ring.
+ * [contentDescription] keeps the exact value available to TalkBack
+ * even when the compact form is shown.
+ */
+@Composable
+fun AutoShrinkText(
+    text: String,
+    maxWidthDp: Int,
+    baseFontSize: TextUnit,
+    minFontSize: TextUnit,
+    color: Color,
+    fontWeight: FontWeight = FontWeight.ExtraBold,
+    fallbackText: String? = null,
+    contentDescription: String? = null,
+    modifier: Modifier = Modifier
+) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val (shownText, shownSize) = remember(
+        text, fallbackText, maxWidthDp, baseFontSize, minFontSize, fontWeight, density
+    ) {
+        val maxWidthPx = with(density) { maxWidthDp.dp.toPx() }
+        fun fits(candidate: String, size: TextUnit): Boolean {
+            val layout = measurer.measure(
+                text = AnnotatedString(candidate),
+                style = TextStyle(
+                    fontSize = size,
+                    fontWeight = fontWeight,
+                    fontFamily = JakartaFontFamily
+                ),
+                maxLines = 1,
+                softWrap = false
+            )
+            return layout.size.width <= maxWidthPx
+        }
+        val sizes = generateSequence(baseFontSize.value) { it - 1f }
+            .takeWhile { it >= minFontSize.value }
+            .map { it.sp }
+            .toList()
+            .ifEmpty { listOf(baseFontSize) }
+        var result: Pair<String, TextUnit>? = null
+        for (candidate in listOfNotNull(text, fallbackText)) {
+            val fitting = sizes.firstOrNull { fits(candidate, it) }
+            if (fitting != null) {
+                result = candidate to fitting
+                break
+            }
+        }
+        // Even the fallback at minimum size is too wide (extreme font
+        // scale): show it at minimum size and let ellipsis guard it.
+        result ?: ((fallbackText ?: text) to sizes.last())
+    }
+    Text(
+        shownText,
+        color = color,
+        fontSize = shownSize,
+        fontWeight = fontWeight,
+        fontFamily = JakartaFontFamily,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+        modifier = modifier
+            .width(maxWidthDp.dp)
+            .then(
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else Modifier
+            )
+    )
+}
+
+/**
+ * Amount centered inside a [DonutChart] of [donutSizeDp]: full rupiah
+ * while it fits (shrinking first), compact rupiah as the last resort.
+ */
+@Composable
+fun DonutCenterAmount(
+    amount: Long,
+    hidden: Boolean,
+    english: Boolean,
+    donutSizeDp: Int = 150,
+    color: Color
+) {
+    // Ring stroke is 20% of the diameter per side, so the hole is 60%;
+    // 56% keeps a small clear gap between text and ring.
+    val maxWidthDp = (donutSizeDp * 0.56f).toInt()
+    if (hidden) {
+        AutoShrinkText(
+            text = "Rp \u2022\u2022\u2022",
+            maxWidthDp = maxWidthDp,
+            baseFontSize = 14.sp,
+            minFontSize = 10.sp,
+            color = color
+        )
+    } else {
+        AutoShrinkText(
+            text = formatRupiah(amount),
+            maxWidthDp = maxWidthDp,
+            baseFontSize = 14.sp,
+            minFontSize = 10.sp,
+            color = color,
+            fallbackText = formatRupiahCompact(amount, english),
+            contentDescription = formatRupiah(amount)
+        )
     }
 }
 
@@ -682,7 +1222,19 @@ fun IconPicker(selected: String, choices: List<String>, onSelect: (String) -> Un
                     .size(42.dp)
                     .clip(CircleShape)
                     .background(
-                        if (icon == selected) p.lavenderDeep else p.track
+                        Brush.linearGradient(
+                            if (icon == selected) {
+                                listOf(
+                                    p.lavenderDeep.copy(alpha = 0.95f),
+                                    p.lavender.copy(alpha = 0.60f)
+                                )
+                            } else {
+                                listOf(
+                                    p.track.copy(alpha = 0.80f),
+                                    p.track.copy(alpha = 0.45f)
+                                )
+                            }
+                        )
                     )
                     .then(
                         if (icon == selected) Modifier.border(2.dp, p.primary, CircleShape)

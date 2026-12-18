@@ -7,7 +7,7 @@
 **Aplikasi money tracker Android yang full offline, tanpa login, tanpa iklan.**
 Catat pemasukan dan pengeluaran, atur budget, kejar target tabungan, dan scan struk langsung di HP kamu.
 
-[![Download APK](https://img.shields.io/badge/Download_APK-v0.5.0-6366F1?style=for-the-badge)](https://github.com/minaverse/uangku/releases/latest)
+[![Download APK](https://img.shields.io/badge/Download_APK-v1.0.0-6366F1?style=for-the-badge)](https://github.com/minaverse/uangku/releases/latest)
 [![Android 14+](https://img.shields.io/badge/Android-14%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/minaverse/uangku/releases/latest)
 [![Offline](https://img.shields.io/badge/100%25-Offline-8B5CF6?style=for-the-badge)](https://github.com/minaverse/uangku)
 
@@ -37,6 +37,7 @@ Catat pemasukan dan pengeluaran, atur budget, kejar target tabungan, dan scan st
 - **Budgeting Challenge** — tantangan hemat mingguan/bulanan untuk kategori yang boros
 - **Pengingat harian** — notifikasi lembut buat mencatat transaksi, jam bisa diatur
 - **Widget layar utama** — kartu Total Saldo seperti di Home: saldo, perubahan bulan ini, pemasukan, dan pengeluaran sekilas pandang
+- **Tema kartu saldo** — pilihan warna, wallpaper foto sendiri, efek kaca (glass) yang bisa dimatikan, dan avatar profil
 - **Bahasa Indonesia / English** dan **tampilan Terang / Gelap / mengikuti Sistem**
 - **Kunci aplikasi** dengan PIN, sembunyikan saldo (menetap sampai kamu tampilkan lagi), backup dan restore data lokal (JSON)
 - **Kontak support** langsung dari aplikasi via Telegram [Minaverse Dev](https://t.me/minaverse_dev)
@@ -46,9 +47,9 @@ Catat pemasukan dan pengeluaran, atur budget, kejar target tabungan, dan scan st
 
 Unduh APK terbaru dari halaman Release:
 
-**[Download UangKu v0.5.0](https://github.com/minaverse/uangku/releases/latest)**
+**[Download UangKu v1.0.0](https://github.com/minaverse/uangku/releases/latest)**
 
-Syarat: **Android 14 ke atas**. Ukuran APK sekitar 24 MB (dari 82 MB). Install langsung menimpa versi sebelumnya, data tetap aman.
+Syarat: **Android 14 ke atas**. Ukuran APK sekitar 24 MB. Install langsung menimpa versi sebelumnya, data tetap aman.
 
 ## Teknologi
 

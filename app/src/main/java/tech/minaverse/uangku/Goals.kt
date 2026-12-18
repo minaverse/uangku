@@ -254,9 +254,12 @@ private fun GoalProgressRing(fraction: Float, color: Color, reached: Boolean) {
                 tint = p.success, modifier = Modifier.size(26.dp)
             )
         } else {
-            Text(
-                "${(fraction * 100).toInt()}%",
-                fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = p.textPrimary
+            AutoShrinkText(
+                text = "${(fraction * 100).toInt()}%",
+                maxWidthDp = 46,
+                baseFontSize = 15.sp,
+                minFontSize = 9.sp,
+                color = p.textPrimary
             )
         }
     }

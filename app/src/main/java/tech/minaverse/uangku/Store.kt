@@ -102,7 +102,16 @@ data class Snapshot(
     val goals: List<Goal> = emptyList(),
     val goalDeposits: List<GoalDeposit> = emptyList(),
     val challenges: List<Challenge> = emptyList(),
-    val reminder: ReminderSettings = ReminderSettings()
+    val reminder: ReminderSettings = ReminderSettings(),
+    val balanceCardTheme: BalanceCardTheme = BalanceCardTheme.INDIGO,
+    // Timestamp of the custom card wallpaper file; null = none saved.
+    // The image itself lives in filesDir and is deliberately NOT part
+    // of the JSON backup (keeps backups small, photo stays on-device).
+    val balanceCardWallpaper: String? = null,
+    // Glass/transparent-gradient UI effects; default on.
+    val glassEffect: Boolean = true,
+    // Avatar choice: "initial", a preset id, or "photo:<timestamp>".
+    val avatar: String = AvatarPackage.INITIAL
 ) {
     val reminderEnabled: Boolean get() = reminder.enabled
     val reminderHour: Int get() = reminder.hour
@@ -180,14 +189,8 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
     }
 
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // v3 only adds indexes; schema is backward compatible, keep data.
-    }
-
-    private fun createIndexes(db: SQLiteDatabase) {
-        db.execSQL("CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(date)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS idx_tx_category ON transactions(category_id)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS idx_tx_wallet ON transactions(wallet_id)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS idx_deposits_goal ON goal_deposits(goal_id)")
+        // v3 only adds indexes over v2; schema is backward compatible.
+        // No-op instead of the default throw so a downgrade keeps data.
     }
 
     private fun createV2Tables(db: SQLiteDatabase) {
@@ -207,6 +210,13 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
                 "limit_amount INTEGER NOT NULL, period TEXT NOT NULL, " +
                 "start_date TEXT NOT NULL, repeat INTEGER NOT NULL DEFAULT 0)"
         )
+    }
+
+    private fun createIndexes(db: SQLiteDatabase) {
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(date)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_tx_category ON transactions(category_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_tx_wallet ON transactions(wallet_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_deposits_goal ON goal_deposits(goal_id)")
     }
 
     private fun seedCategories(db: SQLiteDatabase) {
@@ -414,7 +424,11 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
                 enabled = getMeta("reminder_enabled") == "1",
                 hour = getMeta("reminder_hour")?.toIntOrNull()?.takeIf { it in 0..23 } ?: 20,
                 minute = getMeta("reminder_minute")?.toIntOrNull()?.takeIf { it in 0..59 } ?: 0
-            )
+            ),
+            balanceCardTheme = BalanceCardTheme.fromMeta(getMeta("balance_card_theme")),
+            balanceCardWallpaper = getMeta("balance_card_wallpaper"),
+            glassEffect = getMeta("glass_effect") != "0",
+            avatar = getMeta("avatar")?.takeIf { AvatarPackage.isValid(it) } ?: AvatarPackage.INITIAL
         )
     }
 
@@ -827,6 +841,9 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
         root.put("reminderEnabled", snap.reminderEnabled)
         root.put("reminderHour", snap.reminderHour)
         root.put("reminderMinute", snap.reminderMinute)
+        root.put("balanceCardTheme", snap.balanceCardTheme.metaValue)
+        root.put("glassEffect", snap.glassEffect)
+        root.put("avatar", snap.avatar)
         return root.toString(2)
     }
 
@@ -882,9 +899,11 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
         return text
     }
 
-    private fun optBool(obj: JSONObject, key: String, what: String): Boolean {
-        val value = obj.opt(key) ?: return false
-        if (value == JSONObject.NULL) return false
+    private fun optBool(
+        obj: JSONObject, key: String, what: String, default: Boolean = false
+    ): Boolean {
+        val value = obj.opt(key) ?: return default
+        if (value == JSONObject.NULL) return default
         return value as? Boolean ?: invalid("$what: \"$key\" bukan true/false")
     }
 
@@ -954,6 +973,18 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
         if (reminderHour < 0L || reminderHour > 23L) invalid("jam pengingat tidak valid")
         val reminderMinute = optLong(root, "reminderMinute", "backup") ?: 0L
         if (reminderMinute < 0L || reminderMinute > 59L) invalid("menit pengingat tidak valid")
+        // Absent in older backups -> original indigo card.
+        val balanceCardTheme = optString(
+            root, "balanceCardTheme", "backup", BalanceCardTheme.INDIGO.metaValue, 16
+        )
+        if (BalanceCardTheme.entries.none { it.metaValue == balanceCardTheme }) {
+            invalid("tema kartu saldo backup tidak dikenal")
+        }
+        // Absent in older backups -> glass effect on (the default).
+        val glassEffect = optBool(root, "glassEffect", "backup", default = true)
+        // Absent in older backups -> initial-letter avatar.
+        val avatar = optString(root, "avatar", "backup", AvatarPackage.INITIAL, 32)
+        if (!AvatarPackage.isValid(avatar)) invalid("avatar backup tidak dikenal")
 
         // ---- wallets ----
         val walletsJson = reqArray(root, "wallets")
@@ -1324,6 +1355,9 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
             putMeta("reminder_enabled", if (reminderEnabled) "1" else "0")
             putMeta("reminder_hour", reminderHour.toString())
             putMeta("reminder_minute", reminderMinute.toString())
+            putMeta("balance_card_theme", balanceCardTheme)
+            putMeta("glass_effect", if (glassEffect) "1" else "0")
+            putMeta("avatar", avatar)
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()

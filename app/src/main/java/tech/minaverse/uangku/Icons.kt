@@ -268,6 +268,9 @@ object AppIcons {
     val ChevronRight = strokeIcon("chevron-right") {
         moveTo(9f, 5f); lineTo(16f, 12f); lineTo(9f, 19f)
     }
+    val ChevronDown = strokeIcon("chevron-down") {
+        moveTo(5f, 9f); lineTo(12f, 16f); lineTo(19f, 9f)
+    }
     val ChevronLeft = strokeIcon("chevron-left") {
         moveTo(15f, 5f); lineTo(8f, 12f); lineTo(15f, 19f)
     }
@@ -401,6 +404,12 @@ object AppIcons {
         rrect(7f, 2f, 10f, 20f, 2f)
         dot(12f, 18f)
     }
+    // Gallery/photo frame: rounded frame, sun dot, mountain line.
+    val Image = strokeIcon("image") {
+        rrect(3f, 3f, 18f, 18f, 3f)
+        circle(8.8f, 8.8f, 1.8f)
+        moveTo(21f, 15.5f); lineTo(16f, 10.5f); lineTo(5f, 21f)
+    }
     val Banknote = strokeIcon("banknote") {
         rrect(2f, 6f, 20f, 12f, 2f)
         circle(12f, 12f, 3f)
@@ -533,6 +542,40 @@ object AppIcons {
         moveTo(17.3f, 17.3f); lineTo(19.1f, 19.1f)
         moveTo(19.1f, 4.9f); lineTo(17.3f, 6.7f)
         moveTo(6.7f, 17.3f); lineTo(4.9f, 19.1f)
+    }
+    val Coin = strokeIcon("coin") {
+        circle(12f, 12f, 9f)
+        circle(12f, 12f, 5f)
+        dot(12f, 12f)
+    }
+    val Cat = strokeIcon("cat") {
+        moveTo(5f, 10f); lineTo(4f, 4f); lineTo(9f, 7f)
+        moveTo(19f, 10f); lineTo(20f, 4f); lineTo(15f, 7f)
+        circle(12f, 13.5f, 7f)
+        dot(9.5f, 13f); dot(14.5f, 13f)
+        moveTo(10.5f, 16.5f); curveTo(11.2f, 17.2f, 12.8f, 17.2f, 13.5f, 16.5f)
+    }
+    val Bear = strokeIcon("bear") {
+        circle(6.5f, 6.5f, 2.8f); circle(17.5f, 6.5f, 2.8f)
+        circle(12f, 13f, 7.5f)
+        dot(9.5f, 12f); dot(14.5f, 12f)
+        circle(12f, 15.5f, 2.2f); dot(12f, 15f)
+    }
+    val Star = strokeIcon("star") {
+        moveTo(12f, 3f); lineTo(14.7f, 8.8f); lineTo(21f, 9.5f)
+        lineTo(16.3f, 13.8f); lineTo(17.8f, 20f); lineTo(12f, 16.7f)
+        lineTo(6.2f, 20f); lineTo(7.7f, 13.8f); lineTo(3f, 9.5f)
+        lineTo(9.3f, 8.8f); close()
+    }
+    val Rocket = strokeIcon("rocket") {
+        moveTo(12f, 2.5f)
+        curveTo(16f, 5.5f, 17.5f, 10f, 16.5f, 15f)
+        lineTo(12f, 18f); lineTo(7.5f, 15f)
+        curveTo(6.5f, 10f, 8f, 5.5f, 12f, 2.5f)
+        circle(12f, 9.5f, 2.2f)
+        moveTo(7.5f, 13f); lineTo(4.5f, 17f); lineTo(8f, 17.5f)
+        moveTo(16.5f, 13f); lineTo(19.5f, 17f); lineTo(16f, 17.5f)
+        moveTo(10.5f, 19.5f); curveTo(11f, 21f, 13f, 21f, 13.5f, 19.5f)
     }
     val Telegram = strokeIcon("telegram") {
         moveTo(21f, 4f); lineTo(3f, 11f); lineTo(9f, 13f)

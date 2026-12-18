@@ -66,6 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -107,6 +108,7 @@ sealed interface Overlay {
     data class EditTx(val txId: Long) : Overlay
     data object Budget : Overlay
     data object Categories : Overlay
+    data object CardTheme : Overlay
     data object Goals : Overlay
     data object Challenges : Overlay
     data object Scan : Overlay
@@ -131,7 +133,8 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
                 ThemeMode.SYSTEM -> systemDark
             }
-            val palette = if (dark) DarkPalette else LightPalette
+            val palette = (if (dark) DarkPalette else LightPalette)
+                .withGlass(snap.glassEffect)
             val strings = stringsFor(snap.language)
             val view = LocalView.current
             SideEffect {
@@ -189,7 +192,14 @@ class MainActivity : ComponentActivity() {
                     LocalLanguage provides snap.language
                 ) {
                     Surface(modifier = Modifier.fillMaxSize(), color = palette.bg) {
-                        Box(modifier = Modifier.fillMaxSize()) {
+                        // Ambient gradient wash when the Gradient Effect
+                        // is on, so translucent glass cards pick up
+                        // color; solid bg when off (public style).
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(palette.glassBackgroundBrush())
+                        ) {
                             UangKuApp(controller)
                             CrashReportOverlay()
                         }
@@ -210,6 +220,7 @@ fun UangKuApp(controller: Controller) {
     var tab by remember { mutableStateOf(Tab.HOME) }
     var overlay by remember { mutableStateOf<Overlay>(Overlay.None) }
     var showPlusSheet by remember { mutableStateOf(false) }
+    var focusReminder by remember { mutableStateOf(false) }
 
     if (snap.pinHash != null && !unlocked) {
         PinLockScreen(expectedHash = snap.pinHash, userName = snap.userName) { unlocked = true }
@@ -226,7 +237,9 @@ fun UangKuApp(controller: Controller) {
     // padding to content, so screens must NOT add statusBarsPadding()
     // again (that double inset caused the huge empty space at the top).
     Scaffold(
-        containerColor = p.bg,
+        // Transparent so the ambient glass background (or solid bg
+        // when the Gradient Effect is off) shows through.
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets.systemBars,
         bottomBar = {
             if (overlay == Overlay.None) {
@@ -282,10 +295,13 @@ fun UangKuApp(controller: Controller) {
                     )
                     is Overlay.Budget -> BudgetScreen(
                         controller = controller,
-                        onClose = { overlay = Overlay.None },
-                        onOpenChallenges = { overlay = Overlay.Challenges }
+                        onClose = { overlay = Overlay.None }
                     )
                     is Overlay.Categories -> CategoryManageScreen(
+                        controller = controller,
+                        onClose = { overlay = Overlay.None }
+                    )
+                    is Overlay.CardTheme -> CardThemeScreen(
                         controller = controller,
                         onClose = { overlay = Overlay.None }
                     )
@@ -317,7 +333,12 @@ fun UangKuApp(controller: Controller) {
                                 onEditTx = { overlay = Overlay.EditTx(it) },
                                 onOpenReport = { tab = Tab.REPORT },
                                 onOpenGoals = { overlay = Overlay.Goals },
-                                onOpenScan = { overlay = Overlay.Scan }
+                                onOpenScan = { overlay = Overlay.Scan },
+                                onOpenChallenges = { overlay = Overlay.Challenges },
+                                onOpenReminder = {
+                                    focusReminder = true
+                                    tab = Tab.PROFILE
+                                }
                             )
                             Tab.TRANSACTIONS -> TransactionsScreen(
                                 controller = controller,
@@ -333,7 +354,10 @@ fun UangKuApp(controller: Controller) {
                             )
                             Tab.PROFILE -> ProfileScreen(
                                 controller = controller,
-                                onOpenCategories = { overlay = Overlay.Categories }
+                                onOpenCategories = { overlay = Overlay.Categories },
+                                onOpenCardTheme = { overlay = Overlay.CardTheme },
+                                focusReminder = focusReminder,
+                                onFocusReminderHandled = { focusReminder = false }
                             )
                         }
                     }
@@ -371,23 +395,46 @@ private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit) {
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-        Surface(
-            color = p.navBg,
-            shape = RoundedCornerShape(30.dp),
-            shadowElevation = 14.dp,
-            border = androidx.compose.foundation.BorderStroke(1.dp, p.border),
-            modifier = Modifier.fillMaxWidth()
+        // Gradient Effect off: solid nav surface, soft shadow, thin
+        // border (public style; glassCardBrush is solid surface and
+        // glassBorderBrush the solid border). On: translucent liquid
+        // glass gradient with bright edge and indigo-tinted shadow.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(
+                    elevation = if (p.glassEnabled) 8.dp else 14.dp,
+                    shape = RoundedCornerShape(30.dp),
+                    ambientColor = if (p.glassEnabled) {
+                        p.primary.copy(alpha = 0.25f)
+                    } else Color.Black,
+                    spotColor = if (p.glassEnabled) {
+                        p.primary.copy(alpha = 0.45f)
+                    } else Color.Black
+                )
+                .clip(RoundedCornerShape(30.dp))
+                .background(p.glassCardBrush())
+                .border(
+                    if (p.glassEnabled) 1.5.dp else 1.dp,
+                    p.glassBorderBrush(),
+                    RoundedCornerShape(30.dp)
+                )
         ) {
+            // Five equal-weight slots: the center + sits at the exact
+            // horizontal center regardless of label lengths on either side.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceAround
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                NavItem(AppIcons.Home, s.home, tab == Tab.HOME) { onTab(Tab.HOME) }
-                NavItem(AppIcons.List, s.transactions, tab == Tab.TRANSACTIONS) { onTab(Tab.TRANSACTIONS) }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { NavItem(AppIcons.Home, s.home, tab == Tab.HOME) { onTab(Tab.HOME) } }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { NavItem(AppIcons.List, s.transactions, tab == Tab.TRANSACTIONS) { onTab(Tab.TRANSACTIONS) } }
                 val addSource = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
                 Box(
                     modifier = Modifier
                         .pressScale(addSource)
@@ -395,6 +442,7 @@ private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit) {
                         .shadow(12.dp, CircleShape)
                         .clip(CircleShape)
                         .background(PrimaryGradient)
+                        .then(if (p.glassEnabled) Modifier.border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape) else Modifier)
                         .clickable(interactionSource = addSource, indication = null) { onAdd() },
                     contentAlignment = Alignment.Center
                 ) {
@@ -403,8 +451,9 @@ private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit) {
                         tint = Color.White, modifier = Modifier.size(30.dp)
                     )
                 }
-                NavItem(AppIcons.Chart, s.reportTitle, tab == Tab.REPORT) { onTab(Tab.REPORT) }
-                NavItem(AppIcons.User, s.profile, tab == Tab.PROFILE) { onTab(Tab.PROFILE) }
+                }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { NavItem(AppIcons.Chart, s.reportTitle, tab == Tab.REPORT) { onTab(Tab.REPORT) } }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { NavItem(AppIcons.User, s.profile, tab == Tab.PROFILE) { onTab(Tab.PROFILE) } }
             }
         }
     }
@@ -492,10 +541,12 @@ private fun PlusOptionCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(p.surface)
+            .background(p.glassCardBrush())
             .border(
                 width = if (highlighted) 1.5.dp else 1.dp,
-                color = if (highlighted) p.primary else p.border,
+                brush = if (highlighted) {
+                    Brush.linearGradient(listOf(p.primary, p.violet.copy(alpha = 0.55f)))
+                } else p.glassBorderBrush(),
                 shape = RoundedCornerShape(20.dp)
             )
             .clickable { onClick() }
@@ -509,8 +560,9 @@ private fun PlusOptionCard(
                 .then(
                     // Null background = the highlighted scan option,
                     // which carries the primary gradient instead.
-                    if (iconBg != null) Modifier.background(iconBg)
+                    if (iconBg != null) Modifier.glassTint(iconBg, RoundedCornerShape(16.dp), strength = 3.4f, flat = iconBg)
                     else Modifier.background(PrimaryGradient)
+                        .then(if (p.glassEnabled) Modifier.border(1.dp, Color.White.copy(alpha = 0.40f), RoundedCornerShape(16.dp)) else Modifier)
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -532,8 +584,7 @@ private fun PlusOptionCard(
         if (badge != null) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(p.lavender)
+                    .glassTint(p.primary, RoundedCornerShape(50), strength = 0.65f, flat = p.lavender)
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
                 Text(
@@ -554,13 +605,22 @@ private fun PlusOptionCard(
 private fun NavItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
     val source = remember { MutableInteractionSource() }
+    // Fill the whole (equal-weight) tab slot so the selected pill is
+    // the same width in every slot and centered in it, instead of
+    // shrinking to each label's width (narrow on Home, wide on
+    // Transaksi). The 2.dp inset keeps a small gap to the
+    // neighbouring slots / center + button, which is unchanged.
     Column(
         modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 2.dp)
             .pressScale(source)
-            .clip(RoundedCornerShape(20.dp))
-            .background(if (selected) p.navActive else Color.Transparent)
+            .then(
+                if (selected) Modifier.glassTint(p.primary, RoundedCornerShape(20.dp), strength = 0.55f, flat = p.navActive)
+                else Modifier.clip(RoundedCornerShape(20.dp))
+            )
             .clickable(interactionSource = source, indication = null) { onClick() }
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 1.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
@@ -569,10 +629,15 @@ private fun NavItem(icon: ImageVector, label: String, selected: Boolean, onClick
             modifier = Modifier.size(23.dp)
         )
         Text(
-            label, fontSize = 11.sp, maxLines = 1,
+            // One size in both modes, full pill width and centered:
+            // the longest label (Transaksi) fits without truncation
+            // instead of ellipsizing inside a label-width pill.
+            label, fontSize = 10.sp, maxLines = 1, softWrap = false,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
             color = if (selected) p.primary else p.textSecondary,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }
@@ -678,19 +743,23 @@ private fun OnboardingScreen(controller: Controller) {
                 .background(PrimaryGradient)
                 .padding(24.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(120.dp)
-                    .align(Alignment.TopEnd)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.10f))
-            )
+            if (p.glassEnabled) {
+                GradientBubble(size = 120, x = 190, y = -50, alpha = 0.14f)
+                GradientBubble(size = 64, x = 252, y = 66, alpha = 0.11f)
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(120.dp)
+                        .align(Alignment.TopEnd)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.10f))
+                )
+            }
             Column {
                 Box(
                     modifier = Modifier
                         .size(64.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color.White.copy(alpha = 0.22f)),
+                        .glassOnGradient(RoundedCornerShape(20.dp), publicAlpha = 0.22f),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -770,8 +839,7 @@ private fun OnboardingScreen(controller: Controller) {
 private fun OnboardingChip(icon: ImageVector, text: String) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color.White.copy(alpha = 0.20f))
+            .glassOnGradient(RoundedCornerShape(50))
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -801,7 +869,8 @@ private fun PinLockScreen(expectedHash: String, userName: String, onUnlocked: ()
                 .size(88.dp)
                 .shadow(14.dp, CircleShape)
                 .clip(CircleShape)
-                .background(PrimaryGradient),
+                .background(PrimaryGradient)
+                .then(if (p.glassEnabled) Modifier.border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape) else Modifier),
             contentAlignment = Alignment.Center
         ) {
             Icon(

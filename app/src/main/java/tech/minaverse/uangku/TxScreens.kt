@@ -2,6 +2,7 @@ package tech.minaverse.uangku
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +51,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -73,6 +78,7 @@ fun TransactionsScreen(controller: Controller, onEditTx: (Long) -> Unit) {
     var categoryFilter by remember { mutableStateOf<Long?>(null) }
     var search by remember { mutableStateOf("") }
     var newestFirst by remember { mutableStateOf(true) }
+    var openPanel by remember { mutableStateOf<TxFilterPanel?>(null) }
     var pendingCsv by remember { mutableStateOf<String?>(null) }
 
     val csvLauncher = rememberLauncherForActivityResult(
@@ -170,42 +176,126 @@ fun TransactionsScreen(controller: Controller, onEditTx: (Long) -> Unit) {
             )
         }
         item {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // One row of three expandable filter chips (type / time /
+            // category); tapping one opens its option panel below and
+            // closes any other, tapping it again collapses the panel.
+            // Chip labels are fixed (Tipe / Tanggal / Kategori) so the
+            // three filters never all read "Semua"; the current
+            // selection is shown inside the expanded panel, and a
+            // non-default selection gets the gradient look.
+            Column(
+                modifier = Modifier.animateContentSize(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                ChoiceChip(s.all, typeFilter == null) { typeFilter = null }
-                ChoiceChip(s.income, typeFilter == TxType.INCOME) { typeFilter = TxType.INCOME }
-                ChoiceChip(s.expense, typeFilter == TxType.EXPENSE) { typeFilter = TxType.EXPENSE }
-                ChoiceChip(s.transfer, typeFilter == TxType.TRANSFER) { typeFilter = TxType.TRANSFER }
-                ChoiceChip(if (newestFirst) s.newest else s.oldest, false, icon = AppIcons.List) {
-                    newestFirst = !newestFirst
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TxFilterChip(
+                        label = s.filterType,
+                        icon = AppIcons.List,
+                        active = typeFilter != null,
+                        expanded = openPanel == TxFilterPanel.TYPE,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        openPanel =
+                            if (openPanel == TxFilterPanel.TYPE) null else TxFilterPanel.TYPE
+                    }
+                    TxFilterChip(
+                        label = s.filterDate,
+                        icon = AppIcons.Calendar,
+                        active = monthFilter != null || !newestFirst,
+                        expanded = openPanel == TxFilterPanel.TIME,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        openPanel =
+                            if (openPanel == TxFilterPanel.TIME) null else TxFilterPanel.TIME
+                    }
+                    TxFilterChip(
+                        label = s.category,
+                        icon = AppIcons.Tag,
+                        active = categoryFilter != null,
+                        expanded = openPanel == TxFilterPanel.CATEGORY,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        openPanel = if (openPanel == TxFilterPanel.CATEGORY) null
+                        else TxFilterPanel.CATEGORY
+                    }
                 }
-            }
-        }
-        item {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ChoiceChip(s.allMonths, monthFilter == null) { monthFilter = null }
-                for (ym in months) {
-                    ChoiceChip(formatMonth(ym, s.locale), monthFilter == ym) { monthFilter = ym }
-                }
-            }
-        }
-        item {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ChoiceChip(s.allCategories, categoryFilter == null) { categoryFilter = null }
-                for (category in snap.categories.filter { !it.hidden }) {
-                    ChoiceChip(
-                        s.categoryName(category.name),
-                        categoryFilter == category.id,
-                        icon = categoryVectorIcon(category.name) ?: emojiVectorIcon(category.icon)
-                    ) { categoryFilter = category.id }
+                val panel = openPanel
+                if (panel != null) {
+                    AppCard {
+                        key(panel) {
+                            Column(
+                                modifier = Modifier
+                                    .heightIn(max = 340.dp)
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                when (panel) {
+                                    TxFilterPanel.TYPE -> {
+                                        TxFilterOption(
+                                            s.all, typeFilter == null,
+                                            AppIcons.List, p.primary
+                                        ) { typeFilter = null }
+                                        HorizontalDivider(color = p.divider)
+                                        TxFilterOption(
+                                            s.income, typeFilter == TxType.INCOME,
+                                            AppIcons.ArrowDownCircle, p.success
+                                        ) { typeFilter = TxType.INCOME }
+                                        HorizontalDivider(color = p.divider)
+                                        TxFilterOption(
+                                            s.expense, typeFilter == TxType.EXPENSE,
+                                            AppIcons.ArrowUpCircle, p.danger
+                                        ) { typeFilter = TxType.EXPENSE }
+                                        HorizontalDivider(color = p.divider)
+                                        TxFilterOption(
+                                            s.transfer, typeFilter == TxType.TRANSFER,
+                                            AppIcons.Swap, p.primary
+                                        ) { typeFilter = TxType.TRANSFER }
+                                    }
+                                    TxFilterPanel.TIME -> {
+                                        TxFilterOption(
+                                            s.allMonths, monthFilter == null,
+                                            AppIcons.Calendar, p.primary
+                                        ) { monthFilter = null }
+                                        for (ym in months) {
+                                            HorizontalDivider(color = p.divider)
+                                            TxFilterOption(
+                                                formatMonth(ym, s.locale),
+                                                monthFilter == ym,
+                                                AppIcons.Calendar, p.primary
+                                            ) { monthFilter = ym }
+                                        }
+                                        Spacer(Modifier.height(6.dp))
+                                        HorizontalDivider(color = p.divider)
+                                        TxFilterOption(
+                                            s.newest, newestFirst,
+                                            AppIcons.List, p.primary
+                                        ) { newestFirst = true }
+                                        HorizontalDivider(color = p.divider)
+                                        TxFilterOption(
+                                            s.oldest, !newestFirst,
+                                            AppIcons.List, p.primary
+                                        ) { newestFirst = false }
+                                    }
+                                    TxFilterPanel.CATEGORY -> {
+                                        TxFilterOption(
+                                            s.allCategories, categoryFilter == null,
+                                            AppIcons.Tag, p.primary
+                                        ) { categoryFilter = null }
+                                        for (category in snap.categories.filter { !it.hidden }) {
+                                            HorizontalDivider(color = p.divider)
+                                            TxFilterOption(
+                                                s.categoryName(category.name),
+                                                categoryFilter == category.id,
+                                                categoryVectorIcon(category.name)
+                                                    ?: emojiVectorIcon(category.icon)
+                                                    ?: AppIcons.Tag,
+                                                categoryColor(category.id)
+                                            ) { categoryFilter = category.id }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -264,6 +354,127 @@ fun TransactionsScreen(controller: Controller, onEditTx: (Long) -> Unit) {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Which transaction filter panel is expanded (at most one). */
+private enum class TxFilterPanel { TYPE, TIME, CATEGORY }
+
+/**
+ * Expandable filter chip, styled like [ChoiceChip]: gradient with
+ * white text when a non-default filter is active, otherwise the
+ * glassTint/lavender flat look (Gradient OFF = public flat chip).
+ * The chevron flips while its panel is open; an open but inactive
+ * chip also gets a primary outline so the open state reads clearly.
+ */
+@Composable
+private fun TxFilterChip(
+    label: String,
+    icon: ImageVector,
+    active: Boolean,
+    expanded: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val p = LocalPalette.current
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .then(
+                if (active) Modifier.background(PrimaryGradient)
+                    .border(1.dp, Color.White.copy(alpha = 0.40f), RoundedCornerShape(50))
+                else Modifier.glassTint(
+                    p.primary, RoundedCornerShape(50), strength = 0.45f, flat = p.lavender
+                )
+            )
+            .then(
+                if (expanded && !active) Modifier.border(1.dp, p.primary, RoundedCornerShape(50))
+                else Modifier
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 9.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = icon, contentDescription = null,
+                tint = if (active) Color.White else p.primary,
+                modifier = Modifier.size(15.dp)
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                label, color = if (active) Color.White else p.textPrimary,
+                fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(2.dp))
+            Icon(
+                imageVector = AppIcons.ChevronDown, contentDescription = null,
+                tint = if (active) Color.White else p.textSecondary,
+                modifier = Modifier.size(15.dp).rotate(if (expanded) 180f else 0f)
+            )
+        }
+    }
+}
+
+/**
+ * One option row inside an expanded filter panel. The selected
+ * option carries a gradient circle with a white check; unselected
+ * options show a hollow circle so the single-choice list reads at
+ * a glance. Panel surface itself is [AppCard], so Gradient OFF
+ * stays the public flat card and ON gets the liquid-glass card.
+ */
+@Composable
+private fun TxFilterOption(
+    label: String,
+    selected: Boolean,
+    icon: ImageVector?,
+    iconTint: Color,
+    onClick: () -> Unit
+) {
+    val p = LocalPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 6.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon, contentDescription = null,
+                tint = iconTint, modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(
+            label, color = p.textPrimary, fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(10.dp))
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .then(
+                    if (selected) Modifier.background(PrimaryGradient)
+                        .border(1.dp, Color.White.copy(alpha = 0.40f), CircleShape)
+                    else Modifier.border(
+                        1.5.dp, p.textMuted.copy(alpha = 0.55f), CircleShape
+                    )
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = AppIcons.Check, contentDescription = null,
+                    tint = Color.White, modifier = Modifier.size(14.dp)
+                )
             }
         }
     }

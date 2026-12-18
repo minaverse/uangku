@@ -2,6 +2,7 @@ package tech.minaverse.uangku
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.border
@@ -37,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,9 +46,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,7 +72,9 @@ fun HomeScreen(
     onEditTx: (Long) -> Unit,
     onOpenReport: () -> Unit,
     onOpenGoals: () -> Unit = {},
-    onOpenScan: () -> Unit = {}
+    onOpenScan: () -> Unit = {},
+    onOpenChallenges: () -> Unit = {},
+    onOpenReminder: () -> Unit = {}
 ) {
     val p = LocalPalette.current
     val s = LocalStrings.current
@@ -73,19 +82,32 @@ fun HomeScreen(
     // Read straight from the persisted setting so hiding survives tab
     // switches and app restarts, and stays in sync with Profile/widget.
     val hideBalance = snap.hideBalanceDefault
+    val cardWallpaper = if (snap.balanceCardTheme == BalanceCardTheme.CUSTOM) {
+        rememberCardWallpaper(snap.balanceCardWallpaper)
+    } else null
     var walletDialog by remember { mutableStateOf<Wallet?>(null) }
     var showAddWallet by remember { mutableStateOf(false) }
 
-    val currentYm = YearMonth.now()
-    val monthTxs = snap.transactions.filter { YearMonth.from(it.date) == currentYm }
-    val monthIncome = monthTxs.filter { it.type == TxType.INCOME }.sumOf { it.amount }
-    val monthExpense = monthTxs.filter { it.type == TxType.EXPENSE }.sumOf { it.amount }
+    val currentYm = remember { YearMonth.now() }
+    // Aggregates cached per snapshot: recomposition (scroll/animation)
+    // must not re-filter/re-sum the whole transaction list.
+    val monthTxs = remember(snap) {
+        snap.transactions.filter { YearMonth.from(it.date) == currentYm }
+    }
+    val monthIncome = remember(monthTxs) {
+        monthTxs.filter { it.type == TxType.INCOME }.sumOf { it.amount }
+    }
+    val monthExpense = remember(monthTxs) {
+        monthTxs.filter { it.type == TxType.EXPENSE }.sumOf { it.amount }
+    }
     val monthNet = monthIncome - monthExpense
 
-    val expenseByCategory = monthTxs.filter { it.type == TxType.EXPENSE }
-        .groupBy { it.categoryId }
-        .map { (categoryId, txs) -> categoryId to txs.sumOf { it.amount } }
-        .sortedByDescending { it.second }
+    val expenseByCategory = remember(monthTxs) {
+        monthTxs.filter { it.type == TxType.EXPENSE }
+            .groupBy { it.categoryId }
+            .map { (categoryId, txs) -> categoryId to txs.sumOf { it.amount } }
+            .sortedByDescending { it.second }
+    }
 
     // Entrance animations: balance counts up, donut sweeps in. They run
     // only on the first Home visit of the process; returning to the tab
@@ -130,35 +152,52 @@ fun HomeScreen(
                 modifier = Modifier.staggerIn(0),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AvatarCircle(snap.userName, size = 52)
+                AvatarCircle(snap.userName, size = 52, avatar = snap.avatar)
                 Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(greeting, color = p.textSecondary, fontSize = 13.sp)
+                // One-line greeting with the name bold, date below.
+                // The column keeps the avatar's 52.dp height with the
+                // greeting pinned to the avatar's top edge, but the
+                // date sits just under the greeting (5.dp gap) rather
+                // than flush with the avatar's bottom edge.
+                Column(
+                    modifier = Modifier.weight(1f).height(52.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
                     Text(
-                        snap.userName, fontSize = 21.sp,
-                        fontWeight = FontWeight.Bold, color = p.textPrimary,
+                        buildAnnotatedString {
+                            append("$greeting, ")
+                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                                append(snap.userName)
+                            }
+                        },
+                        color = p.textPrimary,
+                        fontSize = 20.sp, lineHeight = 24.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        formatWeekdayDate(LocalDate.now(), s.locale),
+                        color = p.textSecondary, fontSize = 13.sp, lineHeight = 17.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                // Bell only exists while the daily reminder is active;
+                // tapping it opens the reminder settings in Profile.
+                if (snap.reminderEnabled) {
+                    Spacer(Modifier.width(12.dp))
                     Box(
                         modifier = Modifier
                             .size(42.dp)
-                            .clip(CircleShape)
-                            .background(p.surface)
-                            .border(1.dp, p.border, CircleShape),
+                            .glassTint(p.primary, RoundedCornerShape(50), strength = 0.35f, flat = p.surface)
+                            .then(if (p.glassEnabled) Modifier else Modifier.border(1.dp, p.border, CircleShape))
+                            .clickable { onOpenReminder() },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = AppIcons.Bell, contentDescription = null,
-                            tint = p.textSecondary, modifier = Modifier.size(20.dp)
+                            imageVector = AppIcons.Bell,
+                            contentDescription = s.reminderTitle,
+                            tint = if (p.glassEnabled) p.primary else p.textSecondary, modifier = Modifier.size(20.dp)
                         )
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        formatWeekdayDate(LocalDate.now(), s.locale),
-                        color = p.textSecondary, fontSize = 11.sp
-                    )
                 }
             }
         }
@@ -167,26 +206,59 @@ fun HomeScreen(
                 modifier = Modifier
                     .staggerIn(1)
                     .fillMaxWidth()
-                    .shadow(16.dp, RoundedCornerShape(28.dp))
+                    .shadow(
+                        16.dp, RoundedCornerShape(28.dp),
+                        ambientColor = if (p.glassEnabled) snap.balanceCardTheme.colors.last() else Color.Black,
+                        spotColor = if (p.glassEnabled) snap.balanceCardTheme.colors.last() else Color.Black
+                    )
                     .clip(RoundedCornerShape(28.dp))
-                    .background(PrimaryGradient)
-                    .padding(22.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(170.dp)
-                        .offset(x = 130.dp, y = (-70).dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.10f))
-                )
-                Box(
-                    modifier = Modifier
-                        .size(110.dp)
-                        .offset(x = 210.dp, y = 60.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.08f))
-                )
-                Column {
+                    // Gradient stays as fallback (also when the custom
+                    // wallpaper file is missing, e.g. after a restore).
+                    .background(snap.balanceCardTheme.brush)
+                    .then(
+                        if (p.glassEnabled || cardWallpaper != null) Modifier.border(
+                            1.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.45f),
+                                    Color.White.copy(alpha = 0.05f)
+                                )
+                            ),
+                            RoundedCornerShape(28.dp)
+                        ) else Modifier
+                    )
+                                ) {
+                if (cardWallpaper != null) {
+                    Image(
+                        bitmap = cardWallpaper,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize()
+                    )
+                    // Dark transparent gradient overlay so white text
+                    // and glass pills stay readable on any photo.
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.Black.copy(alpha = 0.42f),
+                                        Color.Black.copy(alpha = 0.18f),
+                                        Color.Black.copy(alpha = 0.52f)
+                                    )
+                                )
+                            )
+                    )
+                }
+                // Bubble/orb accents + sheen, public style: flat
+                // white circles, clearly visible. Gradient Effect
+                // toggle off = clean card (helpers draw nothing).
+                GradientSheen()
+                GradientBubble(size = 170, x = 152, y = -48, alpha = if (p.glassEnabled) 0.14f else 0.10f)
+                GradientBubble(size = 110, x = 232, y = 82, alpha = if (p.glassEnabled) 0.11f else 0.08f)
+                if (p.glassEnabled) GradientBubble(size = 56, x = 36, y = 118, alpha = 0.10f)
+                Column(modifier = Modifier.padding(22.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             s.totalBalance, color = Color.White.copy(alpha = 0.85f),
@@ -195,8 +267,7 @@ fun HomeScreen(
                         Spacer(Modifier.width(8.dp))
                         Box(
                             modifier = Modifier
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.20f))
+                                .glassOnGradient(RoundedCornerShape(50))
                                 .clickable {
                                     controller.store.setMeta(
                                         "hide_balance_default",
@@ -215,8 +286,7 @@ fun HomeScreen(
                         Spacer(Modifier.weight(1f))
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(Color.White.copy(alpha = 0.20f))
+                                .glassOnGradient(RoundedCornerShape(50))
                                 .padding(horizontal = 10.dp, vertical = 5.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -320,20 +390,14 @@ fun HomeScreen(
                                     ) { walletDialog = wallet }
                                     .padding(18.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(90.dp)
-                                        .offset(x = 120.dp, y = (-40).dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.12f))
-                                )
+                                GradientBubble(size = 90, x = 120, y = -40, alpha = if (p.glassEnabled) 0.16f else 0.12f)
+                                if (p.glassEnabled) GradientBubble(size = 44, x = 150, y = 52, alpha = 0.12f)
                                 Column {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Box(
                                             modifier = Modifier
                                                 .size(42.dp)
-                                                .clip(CircleShape)
-                                                .background(Color.White.copy(alpha = 0.24f)),
+                                                .glassOnGradient(RoundedCornerShape(50), publicAlpha = 0.24f),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             val walletVector = emojiVectorIcon(wallet.icon)
@@ -375,9 +439,8 @@ fun HomeScreen(
                             modifier = Modifier
                                 .width(120.dp)
                                 .height(128.dp)
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(p.surface)
-                                .border(1.dp, p.border, RoundedCornerShape(24.dp))
+                                .glassTint(p.primary, RoundedCornerShape(24.dp), strength = 0.35f, flat = p.surface)
+                                .then(if (p.glassEnabled) Modifier else Modifier.border(1.dp, p.border, RoundedCornerShape(24.dp)))
                                 .clickable { showAddWallet = true },
                             contentAlignment = Alignment.Center
                         ) {
@@ -418,11 +481,12 @@ fun HomeScreen(
                                 slices = scaledSlices + (remainder to p.track)
                             )
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    if (hideBalance) "Rp •••" else formatRupiah(monthExpense),
-                                    fontWeight = FontWeight.ExtraBold, color = p.textPrimary,
-                                    fontSize = 14.sp, maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                DonutCenterAmount(
+                                    amount = monthExpense,
+                                    hidden = hideBalance,
+                                    english = s.language == AppLanguage.EN,
+                                    donutSizeDp = 150,
+                                    color = p.textPrimary
                                 )
                                 Text(s.totalOut, color = p.textSecondary, fontSize = 11.sp)
                             }
@@ -477,8 +541,7 @@ fun HomeScreen(
                     .staggerIn(5)
                     .pressScale(reportSource)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(p.lavender)
+                    .glassPanel()
                     .clickable(
                         interactionSource = reportSource, indication = null
                     ) { onOpenReport() }
@@ -516,8 +579,7 @@ fun HomeScreen(
                     modifier = Modifier
                         .weight(1f)
                         .pressScale(goalsSource)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(p.lavender)
+                        .glassPanel()
                         .clickable(interactionSource = goalsSource, indication = null) { onOpenGoals() }
                         .padding(18.dp)
                 ) {
@@ -540,8 +602,7 @@ fun HomeScreen(
                     modifier = Modifier
                         .weight(1f)
                         .pressScale(scanSource)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(p.lavender)
+                        .glassPanel()
                         .clickable(interactionSource = scanSource, indication = null) { onOpenScan() }
                         .padding(18.dp)
                 ) {
@@ -562,7 +623,46 @@ fun HomeScreen(
             }
         }
         item {
-            AppCard(modifier = Modifier.staggerIn(7)) {
+            // Tantangan Hemat entry, moved here from the Budget page.
+            // Deliberately symmetric with the Laporan Keuangan panel
+            // above: same lavender glassPanel, 20.dp padding, 48.dp
+            // surface icon circle, title/subtitle sizes, chevron and
+            // press-scale feedback.
+            val challengeSource = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .staggerIn(7)
+                    .pressScale(challengeSource)
+                    .fillMaxWidth()
+                    .glassPanel()
+                    .clickable(
+                        interactionSource = challengeSource, indication = null
+                    ) { onOpenChallenges() }
+                    .padding(20.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SoftIconCircle(ChallengeIcons.Flame, p.surface, size = 48)
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            s.challengesTitle, fontWeight = FontWeight.ExtraBold,
+                            color = p.textPrimary, fontSize = 15.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            s.noChallengesHint, color = p.textSecondary, fontSize = 12.sp,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        imageVector = AppIcons.ChevronRight, contentDescription = null,
+                        tint = p.primary, modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+        item {
+            AppCard(modifier = Modifier.staggerIn(8)) {
                 SectionTitle(s.latestTransactions, s.seeAll) { onSeeAllTransactions() }
                 Spacer(Modifier.height(6.dp))
                 if (snap.transactions.isEmpty()) {
@@ -638,8 +738,7 @@ private fun BalanceMiniStat(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.16f))
+            .glassOnGradient(RoundedCornerShape(16.dp), publicAlpha = 0.16f)
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         Column {
@@ -739,7 +838,7 @@ fun WalletDialog(controller: Controller, wallet: Wallet?, onDismiss: () -> Unit)
 // ---------------- Budget ----------------
 
 @Composable
-fun BudgetScreen(controller: Controller, onClose: () -> Unit, onOpenChallenges: () -> Unit = {}) {
+fun BudgetScreen(controller: Controller, onClose: () -> Unit) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val snap = controller.snap
@@ -795,36 +894,6 @@ fun BudgetScreen(controller: Controller, onClose: () -> Unit, onOpenChallenges: 
             }
         }
         item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(p.lavender)
-                    .clickable { onOpenChallenges() }
-                    .padding(20.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SoftIconCircle(ChallengeIcons.Flame, p.surface, size = 48)
-                    Spacer(Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            s.challengesTitle, fontWeight = FontWeight.ExtraBold,
-                            color = p.textPrimary, fontSize = 15.sp,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            s.noChallengesHint, color = p.textSecondary, fontSize = 12.sp,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Icon(
-                        imageVector = AppIcons.ChevronRight, contentDescription = null,
-                        tint = p.primary, modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-        }
-        item {
             AppCard {
                 SectionTitle(s.monthlyBudget, if (totalBudget == null) s.setPlus else s.change) {
                     editTarget = -1L
@@ -864,9 +933,13 @@ fun BudgetScreen(controller: Controller, onClose: () -> Unit, onOpenChallenges: 
                                 sizeDp = 124
                             )
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    "${(fraction * 100).toInt()}%",
-                                    fontWeight = FontWeight.Bold, color = p.textPrimary, fontSize = 20.sp
+                                AutoShrinkText(
+                                    text = "${(fraction * 100).toInt()}%",
+                                    maxWidthDp = (124 * 0.56f).toInt(),
+                                    baseFontSize = 20.sp,
+                                    minFontSize = 11.sp,
+                                    color = p.textPrimary,
+                                    fontWeight = FontWeight.Bold
                                 )
                                 Text(s.used, color = p.textSecondary, fontSize = 11.sp)
                             }
@@ -898,100 +971,95 @@ fun BudgetScreen(controller: Controller, onClose: () -> Unit, onOpenChallenges: 
             }
         }
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(s.budgetByCategory, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = p.textPrimary)
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(p.lavender)
-                        .clickable { showAddCategory = true }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(s.addPlus, color = p.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-        if (categoryBudgets.isEmpty()) {
-            item {
-                AppCard {
+            // Same structure as Budget Bulanan above: heading and its
+            // "+ Tambah" action live inside the card via SectionTitle,
+            // so both budget sections read uniformly.
+            AppCard {
+                SectionTitle(s.budgetByCategory, s.addPlus) { showAddCategory = true }
+                Spacer(Modifier.height(14.dp))
+                if (categoryBudgets.isEmpty()) {
                     EmptyState(
                         AppIcons.Pie, s.noCategoryBudget,
                         s.categoryBudgetExample,
                         ctaText = s.addCategoryBudgetPlus
                     ) { showAddCategory = true }
-                }
-            }
-        } else {
-            for (budget in categoryBudgets) {
-                item(key = "budget-${budget.id}") {
-                    val category = snap.category(budget.categoryId)
-                    val spent = monthExpenses
-                        .filter { it.categoryId == budget.categoryId }
-                        .sumOf { it.amount }
-                    val fraction = if (budget.limit > 0)
-                        spent.toFloat() / budget.limit.toFloat() else 0f
-                    val barColor = budgetColor(fraction, p)
-                    AppCard(
-                        modifier = Modifier.clickable {
-                            editTarget = budget.categoryId
-                            showEdit = true
-                        }
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            CategoryIcon(category?.icon ?: "📦", budget.categoryId, size = 44, categoryName = category?.name)
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    category?.let { s.categoryName(it.name) } ?: s.others,
-                                    fontWeight = FontWeight.SemiBold, color = p.textPrimary,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    s.spentOfLimit(formatRupiah(spent), formatRupiah(budget.limit)),
-                                    color = p.textSecondary, fontSize = 12.sp,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Box(
+                } else {
+                    categoryBudgets.forEachIndexed { index, budget ->
+                        // key() keeps each row's progress animation
+                        // tied to its budget when the list changes.
+                        key(budget.id) {
+                            val category = snap.category(budget.categoryId)
+                            val spent = monthExpenses
+                                .filter { it.categoryId == budget.categoryId }
+                                .sumOf { it.amount }
+                            val fraction = if (budget.limit > 0)
+                                spent.toFloat() / budget.limit.toFloat() else 0f
+                            val barColor = budgetColor(fraction, p)
+                            Column(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(barColor.copy(alpha = 0.13f))
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable {
+                                        editTarget = budget.categoryId
+                                        showEdit = true
+                                    }
                             ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    CategoryIcon(category?.icon ?: "📦", budget.categoryId, size = 44, categoryName = category?.name)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            category?.let { s.categoryName(it.name) } ?: s.others,
+                                            fontWeight = FontWeight.SemiBold, color = p.textPrimary,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            s.spentOfLimit(formatRupiah(spent), formatRupiah(budget.limit)),
+                                            color = p.textSecondary, fontSize = 12.sp,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .glassTint(barColor, RoundedCornerShape(50), strength = 0.7f, flat = barColor.copy(alpha = 0.13f))
+                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    ) {
+                                        Text(
+                                            "${(fraction * 100).toInt()}%",
+                                            color = barColor, fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp, maxLines = 1
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(12.dp))
+                                val animatedBar by animateFloatAsState(
+                                    targetValue = fraction.coerceIn(0f, 1f),
+                                    animationSpec = tween(400),
+                                    label = "categoryBudgetProgress"
+                                )
+                                AppProgressBar(animatedBar, barColor)
+                                Spacer(Modifier.height(8.dp))
                                 Text(
-                                    "${(fraction * 100).toInt()}%",
-                                    color = barColor, fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp, maxLines = 1
+                                    when {
+                                        fraction >= 1f ->
+                                            s.overBudgetBy(formatRupiah(spent - budget.limit))
+                                        fraction >= 0.8f ->
+                                            s.almostOutRemaining(formatRupiah(budget.limit - spent))
+                                        else -> s.remainingThisMonth(formatRupiah(budget.limit - spent))
+                                    },
+                                    color = when {
+                                        fraction >= 1f -> p.danger
+                                        fraction >= 0.8f -> p.warning
+                                        else -> p.textSecondary
+                                    },
+                                    fontSize = 12.sp
                                 )
                             }
                         }
-                        Spacer(Modifier.height(12.dp))
-                        val animatedBar by animateFloatAsState(
-                            targetValue = fraction.coerceIn(0f, 1f),
-                            animationSpec = tween(400),
-                            label = "categoryBudgetProgress"
-                        )
-                        AppProgressBar(animatedBar, barColor)
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            when {
-                                fraction >= 1f ->
-                                    s.overBudgetBy(formatRupiah(spent - budget.limit))
-                                fraction >= 0.8f ->
-                                    s.almostOutRemaining(formatRupiah(budget.limit - spent))
-                                else -> s.remainingThisMonth(formatRupiah(budget.limit - spent))
-                            },
-                            color = when {
-                                fraction >= 1f -> p.danger
-                                fraction >= 0.8f -> p.warning
-                                else -> p.textSecondary
-                            },
-                            fontSize = 12.sp
-                        )
+                        if (index < categoryBudgets.lastIndex) {
+                            Spacer(Modifier.height(16.dp))
+                            HorizontalDivider(color = p.border.copy(alpha = 0.7f))
+                            Spacer(Modifier.height(16.dp))
+                        }
                     }
                 }
             }

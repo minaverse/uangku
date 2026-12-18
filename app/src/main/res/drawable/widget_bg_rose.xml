@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Total Saldo card theme "rose" (mirrors BalanceCardTheme in Theme.kt). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="135"
+        android:centerColor="#DB2777"
+        android:endColor="#9333EA"
+        android:startColor="#9D174D"
+        android:type="linear" />
+    <corners android:radius="24dp" />
+</shape>

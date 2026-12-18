@@ -12,7 +12,8 @@ import java.time.YearMonth
 import java.util.Locale
 
 /**
- * Home-screen widget: the Home purple Total Saldo card — total balance,
+ * Home-screen widget: the Home Total Saldo card in the user's selected
+ * [BalanceCardTheme] gradient — total balance,
  * net change this month, and income/expense pills. Reads the local
  * database via [Store.snapshot]; tapping opens the app. Fully offline.
  * Amounts are masked while the persisted hide-balance state is on.
@@ -56,10 +57,21 @@ class UangKuWidgetProvider : AppWidgetProvider() {
             var incomeLabel = "↓ Pemasukan"
             var expenseLabel = "↑ Pengeluaran"
             var dateText = formatWeekdayDate(LocalDate.now(), idLocale)
+            var cardBackground = R.drawable.widget_bg
 
             val store = Store(context.applicationContext)
             try {
                 val snap = store.snapshot()
+                cardBackground = when (snap.balanceCardTheme) {
+                    BalanceCardTheme.INDIGO -> R.drawable.widget_bg
+                    BalanceCardTheme.OCEAN -> R.drawable.widget_bg_ocean
+                    BalanceCardTheme.EMERALD -> R.drawable.widget_bg_emerald
+                    BalanceCardTheme.SUNSET -> R.drawable.widget_bg_sunset
+                    BalanceCardTheme.ROSE -> R.drawable.widget_bg_rose
+                    BalanceCardTheme.MIDNIGHT -> R.drawable.widget_bg_midnight
+                    // Widget always stays on a gradient theme.
+                    BalanceCardTheme.CUSTOM -> R.drawable.widget_bg
+                }
                 val english = snap.language == AppLanguage.EN
                 val locale = if (english) Locale.ENGLISH else idLocale
                 balanceLabel = if (english) "Total Balance" else "Total Saldo"
@@ -103,10 +115,20 @@ class UangKuWidgetProvider : AppWidgetProvider() {
                 store.close()
             }
 
+            views.setInt(R.id.widget_root, "setBackgroundResource", cardBackground)
             views.setTextViewText(R.id.widget_app_name, "UangKu")
             views.setTextViewText(R.id.widget_date, dateText)
             views.setTextViewText(R.id.widget_balance_label, balanceLabel)
             views.setTextViewText(R.id.widget_balance, balanceText)
+            views.setTextViewTextSize(
+                R.id.widget_balance, android.util.TypedValue.COMPLEX_UNIT_SP,
+                when {
+                    balanceText.length <= 13 -> 30f
+                    balanceText.length <= 16 -> 26f
+                    balanceText.length <= 19 -> 22f
+                    else -> 19f
+                }
+            )
             views.setTextViewText(R.id.widget_net, netText)
             views.setTextViewText(R.id.widget_income_label, incomeLabel)
             views.setTextViewText(R.id.widget_income, incomeText)

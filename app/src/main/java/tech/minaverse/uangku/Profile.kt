@@ -2,15 +2,25 @@ package tech.minaverse.uangku
 
 import android.content.Intent
 import android.net.Uri
+import java.time.YearMonth
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +51,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,9 +59,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -64,7 +81,10 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun ProfileScreen(
     controller: Controller,
-    onOpenCategories: () -> Unit
+    onOpenCategories: () -> Unit,
+    onOpenCardTheme: () -> Unit,
+    focusReminder: Boolean = false,
+    onFocusReminderHandled: () -> Unit = {}
 ) {
     val p = LocalPalette.current
     val s = LocalStrings.current
@@ -74,12 +94,22 @@ fun ProfileScreen(
     var message by remember { mutableStateOf<String?>(null) }
     var pinDialog by remember { mutableStateOf<String?>(null) } // "set" | "change" | "remove"
     var confirmWipe by remember { mutableStateOf(false) }
+    var backupExpanded by remember { mutableStateOf(false) }
     var pendingBackup by remember { mutableStateOf<String?>(null) }
     var editRule by remember { mutableStateOf<RecurringRule?>(null) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
     var showEditName by remember { mutableStateOf(false) }
+    var pendingAvatarUri by remember { mutableStateOf<Uri?>(null) }
     var showReminderTime by remember { mutableStateOf(false) }
+    // Arriving from the Home bell: open the reminder time settings
+    // straight away, then clear the request so it does not reopen.
+    LaunchedEffect(focusReminder) {
+        if (focusReminder) {
+            showReminderTime = true
+            onFocusReminderHandled()
+        }
+    }
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -126,6 +156,13 @@ fun ProfileScreen(
         }
     }
 
+    // Custom avatar photo: gallery pick, then crop editor; save there.
+    val avatarLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) pendingAvatarUri = uri
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
         contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
@@ -143,16 +180,11 @@ fun ProfileScreen(
                     .background(PrimaryGradient)
                     .padding(22.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(140.dp)
-                        .offset(x = 190.dp, y = (-60).dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.10f))
-                )
+                GradientBubble(size = 140, x = 190, y = -60, alpha = if (p.glassEnabled) 0.14f else 0.10f)
+                if (p.glassEnabled) GradientBubble(size = 76, x = 248, y = 84, alpha = 0.11f)
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        AvatarCircle(snap.userName, size = 64, onGradient = true)
+                        AvatarCircle(snap.userName, size = 64, onGradient = true, avatar = snap.avatar)
                         Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -186,7 +218,7 @@ fun ProfileScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     imageVector = AppIcons.Lock, contentDescription = null,
-                                    tint = Color.White, modifier = Modifier.size(13.dp)
+                                    tint = Color.White, modifier = Modifier.size(10.dp)
                                 )
                                 Spacer(Modifier.width(5.dp))
                                 Text(
@@ -211,8 +243,7 @@ fun ProfileScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(p.lavender)
+                        .glassTint(p.primary, RoundedCornerShape(18.dp), strength = 0.6f, flat = p.lavender)
                         .padding(horizontal = 16.dp, vertical = 14.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -236,6 +267,15 @@ fun ProfileScreen(
         }
         item {
             AppCard {
+                SettingMenuRow(
+                    icon = AppIcons.Sparkles,
+                    title = s.balanceCardTheme,
+                    subtitle = s.balanceCardThemeName(snap.balanceCardTheme)
+                ) { onOpenCardTheme() }
+                HorizontalDivider(
+                    color = p.border.copy(alpha = 0.7f),
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -413,36 +453,76 @@ fun ProfileScreen(
         }
         item {
             AppCard {
-                SectionTitle(s.backupData)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    s.backupDescription,
-                    color = p.textSecondary, fontSize = 12.sp
+                val chevronRotation by animateFloatAsState(
+                    targetValue = if (backupExpanded) 180f else 0f,
+                    animationSpec = tween(220),
+                    label = "backupChevron"
                 )
-                Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        GradientButton(s.export, icon = AppIcons.Download, onClick = {
-                            pendingBackup = controller.store.exportJson()
-                            backupLauncher.launch("uangku-backup.json")
-                        })
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { backupExpanded = !backupExpanded }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SoftIconCircle(AppIcons.Download, p.lavender, size = 48, tint = p.primary)
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            s.backupData, fontWeight = FontWeight.ExtraBold,
+                            color = p.textPrimary, fontSize = 15.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            s.backupSubtitle,
+                            color = p.textSecondary, fontSize = 12.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    SoftButton(
-                        s.`import`,
-                        icon = AppIcons.Upload,
-                        onClick = {
-                            importLauncher.launch(
-                                arrayOf("application/json", "text/plain", "*/*")
-                            )
-                        },
-                        modifier = Modifier.weight(1f).height(56.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        imageVector = AppIcons.ChevronDown, contentDescription = null,
+                        tint = p.textSecondary,
+                        modifier = Modifier.size(20.dp).rotate(chevronRotation)
                     )
+                }
+                AnimatedVisibility(
+                    visible = backupExpanded,
+                    enter = expandVertically(tween(260)) + fadeIn(tween(220)),
+                    exit = shrinkVertically(tween(220)) + fadeOut(tween(160))
+                ) {
+                    Column {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            s.backupDescription,
+                            color = p.textSecondary, fontSize = 12.sp
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                GradientButton(s.export, icon = AppIcons.Download, onClick = {
+                                    pendingBackup = controller.store.exportJson()
+                                    backupLauncher.launch("uangku-backup.json")
+                                })
+                            }
+                            SoftButton(
+                                s.`import`,
+                                icon = AppIcons.Upload,
+                                onClick = {
+                                    importLauncher.launch(
+                                        arrayOf("application/json", "text/plain", "*/*")
+                                    )
+                                },
+                                modifier = Modifier.weight(1f).height(56.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
         item {
             AppCard(
-                modifier = Modifier.clickable { openUrl(context, "https://t.me/bluuurina") }
+                modifier = Modifier.clickable { openUrl(context, "https://t.me/minaverse_dev") }
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SoftIconCircle(
@@ -462,9 +542,9 @@ fun ProfileScreen(
                         )
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(
-                        "@bluuurina", color = Color(0xFF229ED9),
-                        fontWeight = FontWeight.Bold, fontSize = 14.sp
+                    Icon(
+                        imageVector = AppIcons.ChevronRight, contentDescription = null,
+                        tint = p.textMuted, modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -506,8 +586,7 @@ fun ProfileScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(p.dangerSoft)
+                    .glassTint(p.danger, RoundedCornerShape(18.dp), strength = 0.55f, flat = p.dangerSoft)
                     .clickable { confirmWipe = true },
                 contentAlignment = Alignment.Center
             ) {
@@ -531,12 +610,128 @@ fun ProfileScreen(
             containerColor = p.surface,
             title = {
                 Text(
-                    s.editName, fontWeight = FontWeight.Bold,
+                    s.editProfile, fontWeight = FontWeight.Bold,
                     color = p.textPrimary
                 )
             },
             text = {
-                AppTextField(name, { name = it }, s.nameLabel)
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
+                    // Name first, avatar choices below.
+                    AppTextField(name, { name = it }, s.nameLabel)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AvatarCircle(name.ifBlank { snap.userName }, size = 40,
+                            avatar = snap.avatar)
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text(s.chooseAvatar, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                                color = p.textPrimary)
+                            Text(snap.avatar.let {
+                                if (AvatarPackage.isPhoto(it)) s.avatarPhoto
+                                else AvatarPackage.option(it)?.id
+                                    ?.replaceFirstChar { c -> c.uppercaseChar() }
+                                    ?: s.avatarInitial
+                            }, color = p.textSecondary, fontSize = 12.sp)
+                        }
+                    }
+                    // Avatar package grid: initial, presets, custom photo.
+                    val choices = listOf(AvatarPackage.INITIAL) +
+                        AvatarPackage.options.map { it.id } + listOf("photo")
+                    choices.chunked(5).forEach { rowChoices ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            rowChoices.forEach { choice ->
+                                val selected = if (choice == "photo")
+                                    AvatarPackage.isPhoto(snap.avatar)
+                                else snap.avatar == choice
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .then(
+                                            if (selected) Modifier.border(
+                                                2.dp, p.primary, CircleShape)
+                                            else Modifier
+                                        )
+                                        .clickable {
+                                            if (choice == "photo") {
+                                                avatarLauncher.launch("image/*")
+                                            } else {
+                                                controller.store.setMeta("avatar", choice)
+                                                controller.reload()
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (choice == "photo" &&
+                                        !AvatarPackage.isPhoto(snap.avatar)) {
+                                        // Empty custom-photo slot: lavender
+                                        // disc with a dashed ring (reads as
+                                        // "add your photo") + gallery icon.
+                                        val dashColor = p.primary.copy(alpha = 0.5f)
+                                        Box(
+                                            modifier = Modifier.size(40.dp)
+                                                .clip(CircleShape)
+                                                .background(p.lavender)
+                                                .drawBehind {
+                                                    val stroke = 1.5.dp.toPx()
+                                                    drawCircle(
+                                                        color = dashColor,
+                                                        radius = size.minDimension / 2f -
+                                                            stroke / 2f,
+                                                        style = Stroke(
+                                                            width = stroke,
+                                                            pathEffect =
+                                                                PathEffect.dashPathEffect(
+                                                                    floatArrayOf(
+                                                                        5.dp.toPx(),
+                                                                        4.dp.toPx()
+                                                                    )
+                                                                )
+                                                        )
+                                                    )
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = AppIcons.Image,
+                                                contentDescription = s.avatarPhoto,
+                                                tint = p.primary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    } else {
+                                        AvatarCircle(
+                                            name.ifBlank { snap.userName }, size = 40,
+                                            avatar = if (choice == "photo")
+                                                snap.avatar else choice
+                                        )
+                                    }
+                                    if (selected) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .size(16.dp).clip(CircleShape)
+                                                .background(p.primary),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = AppIcons.Check,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             },
             confirmButton = {
                 Button(
@@ -556,6 +751,20 @@ fun ProfileScreen(
                 TextButton(onClick = { showEditName = false }) {
                     Text(s.cancel, color = p.primary)
                 }
+            }
+        )
+    }
+
+    pendingAvatarUri?.let { uri ->
+        AvatarCropEditor(
+            uri = uri,
+            onCancel = { pendingAvatarUri = null },
+            onSaved = {
+                pendingAvatarUri = null
+                controller.store.setMeta(
+                    "avatar", AvatarPackage.PHOTO_PREFIX + System.currentTimeMillis()
+                )
+                controller.reload()
             }
         )
     }
@@ -723,6 +932,392 @@ fun ProfileScreen(
 }
 
 @Composable
+fun CardThemeScreen(controller: Controller, onClose: () -> Unit) {
+    // In-Scaffold overlay like CategoryManageScreen, NOT a Dialog:
+    // a Dialog is its own window and kept black status/nav bar
+    // strips despite decorFitsSystemWindows/transparent colors.
+    // As an overlay it inherits the activity window, transparent
+    // bars and Scaffold systemBars insets exactly like Kelola
+    // Kategori. Back is handled by UangKuApp's BackHandler.
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    val snap = controller.snap
+    val context = LocalContext.current
+    var pendingWallpaperUri by remember { mutableStateOf<Uri?>(null) }
+    val wallpaperLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) pendingWallpaperUri = uri
+    }
+
+    pendingWallpaperUri?.let { uri ->
+        val ym = YearMonth.now()
+        val monthTxs = snap.transactions.filter { YearMonth.from(it.date) == ym }
+        WallpaperCropEditor(
+            uri = uri,
+            totalBalanceText = if (snap.hideBalanceDefault) "Rp ••••••"
+                else formatRupiah(snap.totalBalance),
+            incomeLabel = s.income,
+            incomeText = if (snap.hideBalanceDefault) "Rp ••••••"
+                else formatRupiah(
+                    monthTxs.filter { it.type == TxType.INCOME }.sumOf { it.amount }
+                ),
+            expenseLabel = s.expense,
+            expenseText = if (snap.hideBalanceDefault) "Rp ••••••"
+                else formatRupiah(
+                    monthTxs.filter { it.type == TxType.EXPENSE }.sumOf { it.amount }
+                ),
+            onCancel = { pendingWallpaperUri = null },
+            onSaved = {
+                pendingWallpaperUri = null
+                controller.store.setMeta(
+                    "balance_card_wallpaper", System.currentTimeMillis().toString()
+                )
+                controller.store.setMeta(
+                    "balance_card_theme", BalanceCardTheme.CUSTOM.metaValue
+                )
+                controller.reload()
+            }
+        )
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(top = 12.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(p.surface)
+                    .border(1.dp, p.border, CircleShape)
+                    .clickable { onClose() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = AppIcons.ChevronLeft,
+                    contentDescription = s.back,
+                    tint = p.textPrimary,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Text(
+                s.balanceCardTheme, fontSize = 22.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = p.textPrimary,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+        Text(
+            s.balanceCardThemeHint,
+            color = p.textSecondary, fontSize = 12.sp
+        )
+        // One large live preview of the selected theme at
+        // the top; the selectors below are small tiles so
+        // the page stays calm instead of repeating the
+        // full card for every theme.
+        val previewYm = YearMonth.now()
+        val previewMonthTxs = snap.transactions.filter {
+            YearMonth.from(it.date) == previewYm
+        }
+        val previewIncome = previewMonthTxs
+            .filter { it.type == TxType.INCOME }.sumOf { it.amount }
+        val previewExpense = previewMonthTxs
+            .filter { it.type == TxType.EXPENSE }.sumOf { it.amount }
+        val customSelected =
+            snap.balanceCardTheme == BalanceCardTheme.CUSTOM
+        val customBitmap = rememberCardWallpaper(
+            snap.balanceCardWallpaper
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                // Exact editor/saved aspect: without this the
+                // preview height followed its content and
+                // Crop re-cropped the wallpaper, shifting
+                // the framing versus the crop editor.
+                .aspectRatio(CardWallpaper.TARGET_ASPECT)
+                .clip(RoundedCornerShape(24.dp))
+                .background(snap.balanceCardTheme.brush)
+                .border(
+                    1.dp,
+                    Color.White.copy(alpha = 0.35f),
+                    RoundedCornerShape(24.dp)
+                )
+        ) {
+            if (customSelected && customBitmap != null) {
+                Image(
+                    bitmap = customBitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.Black.copy(alpha = 0.42f),
+                                    Color.Black.copy(alpha = 0.18f),
+                                    Color.Black.copy(alpha = 0.52f)
+                                )
+                            )
+                        )
+                )
+            }
+            GradientSheen()
+            GradientBubble(size = 150, x = 190, y = -70, alpha = 0.16f)
+            GradientBubble(size = 80, x = 270, y = 70, alpha = 0.12f)
+            Column(modifier = Modifier.padding(18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        s.totalBalance,
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .glassOnGradient(RoundedCornerShape(50))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            s.balanceCardThemeName(
+                                snap.balanceCardTheme
+                            ),
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (snap.hideBalanceDefault) "Rp ••••••"
+                    else formatRupiah(snap.totalBalance),
+                    color = Color.White,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((label, amount) in listOf(
+                        s.income to previewIncome,
+                        s.expense to previewExpense
+                    )) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .glassOnGradient(RoundedCornerShape(14.dp))
+                                .padding(horizontal = 10.dp, vertical = 7.dp)
+                        ) {
+                            Column {
+                                Text(
+                                    label,
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    if (snap.hideBalanceDefault) "Rp ••••••"
+                                    else formatRupiah(amount),
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Small selector tiles: Custom Wallpaper first,
+        // then the six gradient themes, three per row.
+        val selectorThemes = listOf(BalanceCardTheme.CUSTOM) +
+            BalanceCardTheme.entries.filter {
+                it != BalanceCardTheme.CUSTOM
+            }
+        for (rowThemes in selectorThemes.chunked(3)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                for (theme in rowThemes) {
+                    val selected = snap.balanceCardTheme == theme
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(theme.brush)
+                                .border(
+                                    width = if (selected) 2.5.dp else 1.dp,
+                                    color = if (selected) p.primary
+                                        else p.border,
+                                    shape = RoundedCornerShape(16.dp)
+                                )
+                                .clickable {
+                                    if (theme ==
+                                        BalanceCardTheme.CUSTOM
+                                    ) {
+                                        if (customBitmap != null &&
+                                            !selected
+                                        ) {
+                                            // Re-select the
+                                            // saved photo.
+                                            controller.store
+                                                .setMeta(
+                                                    "balance_card_theme",
+                                                    theme.metaValue
+                                                )
+                                            controller.reload()
+                                        } else {
+                                            // Pick/change photo:
+                                            // crop editor opens,
+                                            // theme switches
+                                            // on save.
+                                            wallpaperLauncher
+                                                .launch("image/*")
+                                        }
+                                    } else {
+                                        controller.store.setMeta(
+                                            "balance_card_theme",
+                                            theme.metaValue
+                                        )
+                                        controller.reload()
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (theme == BalanceCardTheme.CUSTOM &&
+                                customBitmap != null
+                            ) {
+                                Image(
+                                    bitmap = customBitmap,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.matchParentSize()
+                                )
+                            }
+                            if (selected) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .glassOnGradient(
+                                            RoundedCornerShape(50)
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = AppIcons.Check,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            s.balanceCardThemeName(theme),
+                            color = if (selected) p.primary
+                                else p.textSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = if (selected)
+                                FontWeight.ExtraBold
+                                else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                // Keep the last row's tiles the same width.
+                repeat(3 - rowThemes.size) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+        // Custom wallpaper actions stay under the tiles.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = {
+                wallpaperLauncher.launch("image/*")
+            }) {
+                Text(
+                    if (customBitmap != null)
+                        s.customWallpaperChange
+                        else s.customWallpaperPick,
+                    color = p.primary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            if (snap.balanceCardWallpaper != null) {
+                TextButton(onClick = {
+                    CardWallpaper.delete(context)
+                    controller.store.setMeta(
+                        "balance_card_wallpaper", null
+                    )
+                    controller.store.setMeta(
+                        "balance_card_theme",
+                        BalanceCardTheme.INDIGO.metaValue
+                    )
+                    controller.reload()
+                }) {
+                    Text(
+                        s.customWallpaperRemove,
+                        color = p.danger,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+        Text(
+            s.customWallpaperHint,
+            color = p.textSecondary, fontSize = 12.sp
+        )
+        // Glass/transparent-gradient effects across the app;
+        // off = clean flat cards. Default on.
+        SettingSwitchRow(
+            icon = AppIcons.Sparkles,
+            iconBg = p.lavender,
+            title = s.glassEffect,
+            subtitle = s.glassEffectHint,
+            checked = snap.glassEffect
+        ) { enabled ->
+            controller.store.setMeta(
+                "glass_effect", if (enabled) "1" else "0"
+            )
+            controller.reload()
+        }
+    }
+}
+
+@Composable
 fun CategoryManageScreen(controller: Controller, onClose: () -> Unit) {
     val p = LocalPalette.current
     val s = LocalStrings.current
@@ -810,8 +1405,7 @@ private fun ProfileStat(value: String, label: String, modifier: Modifier = Modif
     val p = LocalPalette.current
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.16f))
+            .glassOnGradient(RoundedCornerShape(16.dp), publicAlpha = 0.16f)
             .padding(vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -911,8 +1505,7 @@ private fun AboutLinkRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(p.surfaceVariant)
+            .glassTint(p.primary, RoundedCornerShape(16.dp), strength = 0.30f)
             .clickable { onClick() }
             .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically

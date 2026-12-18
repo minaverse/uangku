@@ -146,23 +146,29 @@ fun ReportScreen(controller: Controller, onClose: () -> Unit, tabMode: Boolean =
         pendingCsv = null
     }
 
-    val range = rangeFor(period, anchor)
-    val stats = statsFor(snap, range)
-    val prevStats = statsFor(snap, range.shifted(-period.stepMonths))
+    val range = remember(period, anchor) { rangeFor(period, anchor) }
+    val stats = remember(snap, range) { statsFor(snap, range) }
+    val prevStats = remember(snap, range, period) {
+        statsFor(snap, range.shifted(-period.stepMonths))
+    }
     val label = periodLabel(period, range, s)
     val canGoNext = range.end.isBefore(currentYm)
 
     // Expense breakdown per category in the selected period, largest first.
-    val expenseByCategory = snap.transactions
-        .filter { it.type == TxType.EXPENSE && range.contains(YearMonth.from(it.date)) }
-        .groupBy { it.categoryId }
-        .mapValues { (_, txs) -> txs.sumOf { it.amount } }
-        .entries.sortedByDescending { it.value }
+    val expenseByCategory = remember(snap, range) {
+        snap.transactions
+            .filter { it.type == TxType.EXPENSE && range.contains(YearMonth.from(it.date)) }
+            .groupBy { it.categoryId }
+            .mapValues { (_, txs) -> txs.sumOf { it.amount } }
+            .entries.sortedByDescending { it.value }
+    }
 
     // Six months ending at the period end (never into the future).
     val chartEnd = if (range.end.isAfter(currentYm)) currentYm else range.end
     val chartMonths = (5 downTo 0).map { chartEnd.minusMonths(it.toLong()) }
-    val chartStats = chartMonths.map { statsFor(snap, PeriodRange(it, it)) }
+    val chartStats = remember(snap, chartEnd) {
+        chartMonths.map { statsFor(snap, PeriodRange(it, it)) }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
