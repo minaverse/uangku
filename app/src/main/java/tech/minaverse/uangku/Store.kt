@@ -135,7 +135,7 @@ data class Snapshot(
     fun wallet(id: Long): Wallet? = wallets.firstOrNull { it.id == id }
 }
 
-class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 2) {
+class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
@@ -169,12 +169,25 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 2) 
                 "last_ym TEXT NOT NULL)"
         )
         createV2Tables(db)
+        createIndexes(db)
         seedCategories(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // v2 adds goals / goal deposits / challenges; existing data is untouched.
         if (oldVersion < 2) createV2Tables(db)
+        if (oldVersion < 3) createIndexes(db)
+    }
+
+    override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // v3 only adds indexes; schema is backward compatible, keep data.
+    }
+
+    private fun createIndexes(db: SQLiteDatabase) {
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(date)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_tx_category ON transactions(category_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_tx_wallet ON transactions(wallet_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_deposits_goal ON goal_deposits(goal_id)")
     }
 
     private fun createV2Tables(db: SQLiteDatabase) {

@@ -2,6 +2,8 @@ package tech.minaverse.uangku
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.media.ExifInterface
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,13 +23,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -278,6 +280,8 @@ fun ScanScreen(
     var foundAmount by remember { mutableStateOf<Long?>(null) }
     var foundMerchant by remember { mutableStateOf("") }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingCameraFile by remember { mutableStateOf<File?>(null) }
+    var errorDetail by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
 
     val recognizer = remember {
@@ -287,7 +291,20 @@ fun ScanScreen(
         onDispose { recognizer.close() }
     }
 
-    fun processImage(image: InputImage) {
+    // Privacy/storage: receipt photos are sensitive and never kept.
+    // Sweep stale capture files (older than 1h, so an in-flight OCR or a
+    // just-taken photo is never touched) from current and legacy dirs.
+    LaunchedEffect(Unit) {
+        val cutoff = System.currentTimeMillis() - 60 * 60 * 1000L
+        listOf(File(context.filesDir, "receipts"), File(context.cacheDir, "receipts"))
+            .forEach { dir ->
+                dir.listFiles()?.forEach { f ->
+                    if (f.isFile && f.lastModified() < cutoff) runCatching { f.delete() }
+                }
+            }
+    }
+
+    fun processImage(image: InputImage, cleanupFile: File? = null) {
         scanning = true
         failed = false
         notice = null
@@ -302,87 +319,139 @@ fun ScanScreen(
                     foundMerchant = parsed.second
                 }
             }
-            .addOnFailureListener { failed = true }
-            .addOnCompleteListener { scanning = false }
+            .addOnFailureListener { e -> failed = true; errorDetail = e.javaClass.simpleName + ": " + (e.message ?: "") }
+            .addOnCompleteListener {
+                scanning = false
+                // Delete our capture file on success AND failure.
+                // Gallery originals never reach here (cleanupFile null).
+                cleanupFile?.let { runCatching { it.delete() } }
+            }
     }
 
-    fun processUri(uri: Uri) {
-        val image = runCatching { InputImage.fromFilePath(context, uri) }.getOrNull()
+    fun processUri(uri: Uri, cleanupFile: File? = null) {
+        // Downsample to max 2048px longest side before OCR: full-res
+        // 12-50MP photos waste memory/time; receipt accuracy is unaffected.
+        val image = runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+            }
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 2048) sample *= 2
+            if (sample == 1) {
+                InputImage.fromFilePath(context, uri)
+            } else {
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                val bmp = context.contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, opts)
+                } ?: error("decode failed")
+                val rotation = runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        when (ExifInterface(input).getAttributeInt(
+                            ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
+                        )) {
+                            ExifInterface.ORIENTATION_ROTATE_90 -> 90
+                            ExifInterface.ORIENTATION_ROTATE_180 -> 180
+                            ExifInterface.ORIENTATION_ROTATE_270 -> 270
+                            else -> 0
+                        }
+                    } ?: 0
+                }.getOrDefault(0)
+                InputImage.fromBitmap(bmp, rotation)
+            }
+        }.onFailure { e ->
+            errorDetail = e.javaClass.simpleName + ": " + (e.message ?: "")
+        }.getOrNull()
         if (image == null) {
             failed = true
             scanning = false
+            cleanupFile?.let { runCatching { it.delete() } }
         } else {
-            processImage(image)
+            processImage(image, cleanupFile)
         }
     }
 
-    val cameraLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.TakePicture()
-    ) { success ->
-        val uri = pendingCameraUri
-        pendingCameraUri = null
-        if (success && uri != null) processUri(uri)
-    }
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) processUri(uri)
     }
 
-    fun launchCamera() {
-        notice = null
-        // Everything is wrapped: on some OEM builds (HyperOS) launching the
-        // camera intent can throw (no camera app, URI grant refused, ...),
-        // and that must surface as a message, never a crash.
-        val launched = runCatching {
-            val dir = File(context.cacheDir, "receipts").apply { mkdirs() }
-            val file = File(dir, "receipt_${System.currentTimeMillis()}.jpg")
-            val uri = FileProvider.getUriForFile(
-                context, "tech.minaverse.uangku.fileprovider", file
-            )
-            pendingCameraUri = uri
-            cameraLauncher.launch(uri)
-        }.isSuccess
-        if (!launched) {
-            pendingCameraUri = null
-            failed = true
-        }
-    }
-
     fun launchGallery() {
         notice = null
-        val launched = runCatching { galleryLauncher.launch("image/*") }.isSuccess
+        val launched = runCatching { galleryLauncher.launch("image/*") }
+            .onFailure { e -> errorDetail = e.javaClass.simpleName + ": " + (e.message ?: "") }
+            .isSuccess
         if (!launched) failed = true
     }
 
-    // Runtime permission popups: CAMERA before opening the camera (declaring
-    // CAMERA in the manifest makes ACTION_IMAGE_CAPTURE require the grant,
-    // and HyperOS enforces it strictly), READ_MEDIA_IMAGES before gallery.
-    val cameraPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) launchCamera() else notice = s.cameraPermissionDenied
-    }
+    // READ_MEDIA_IMAGES runtime popup before gallery. Camera needs none:
+    // ACTION_IMAGE_CAPTURE delegates to the camera app (see manifest).
     val galleryPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) launchGallery() else notice = s.galleryPermissionDenied
     }
 
+    val cameraLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture()
+    ) { success ->
+        val uri = pendingCameraUri
+        val file = pendingCameraFile
+        pendingCameraUri = null
+        pendingCameraFile = null
+        if (success && uri != null) {
+            processUri(uri, file)
+        } else {
+            // Cancelled/failed capture: remove the empty/partial file.
+            file?.let { runCatching { it.delete() } }
+        }
+    }
+
+    // Fallback if the full-size capture intent cannot launch on an OEM
+    // build (issue #1): OCR the preview bitmap instead of erroring out.
+    val cameraPreviewLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicturePreview()
+    ) { bitmap ->
+        if (bitmap != null) processImage(InputImage.fromBitmap(bitmap, 0))
+    }
+
+    fun launchCamera() {
+        notice = null
+        // Delegated ACTION_IMAGE_CAPTURE: no CAMERA permission declared
+        // (see manifest). Everything wrapped: some OEM builds throw when
+        // launching (no camera app, URI grant refused, ...), and that must
+        // surface as a message with detail, never a crash.
+        val launched = runCatching {
+            val dir = File(context.filesDir, "receipts").apply { mkdirs() }
+            val file = File(dir, "receipt_${System.currentTimeMillis()}.jpg")
+            val uri = FileProvider.getUriForFile(
+                context, "tech.minaverse.uangku.fileprovider", file
+            )
+            pendingCameraUri = uri
+            pendingCameraFile = file
+            cameraLauncher.launch(uri)
+        }.onFailure { e ->
+            errorDetail = e.javaClass.simpleName + ": " + (e.message ?: "")
+        }.isSuccess
+        if (!launched) {
+            pendingCameraUri = null
+            pendingCameraFile?.let { runCatching { it.delete() } }
+            pendingCameraFile = null
+            val fallback = runCatching { cameraPreviewLauncher.launch(null) }
+                .onFailure { e ->
+                    errorDetail = e.javaClass.simpleName + ": " + (e.message ?: "")
+                }.isSuccess
+            if (!fallback) failed = true
+        }
+    }
+
     fun onCameraClicked() {
         if (scanning) return
         notice = null
         failed = false
-        if (context.checkSelfPermission(Manifest.permission.CAMERA) ==
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            launchCamera()
-        } else {
-            val asked = runCatching {
-                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-            }.isSuccess
-            if (!asked) notice = s.cameraPermissionDenied
-        }
+        errorDetail = null
+        launchCamera()
     }
 
     fun onGalleryClicked() {
@@ -490,16 +559,25 @@ fun ScanScreen(
                             fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center
                         )
                     }
-                    failed -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = AppIcons.Warning, contentDescription = null,
-                            tint = p.danger, modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            s.scanFailed, color = p.danger,
-                            fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center
-                        )
+                    failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = AppIcons.Warning, contentDescription = null,
+                                tint = p.danger, modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                s.scanFailed, color = p.danger,
+                                fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center
+                            )
+                        }
+                        if (errorDetail != null) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                errorDetail!!, color = p.textMuted, fontSize = 11.sp,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                     else -> Text(
                         s.scanHint, color = p.textSecondary, fontSize = 13.sp,
@@ -535,4 +613,5 @@ fun ScanScreen(
         }
         Spacer(Modifier.height(10.dp))
     }
+
 }

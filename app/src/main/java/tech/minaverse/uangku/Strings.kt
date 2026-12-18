@@ -545,7 +545,7 @@ val IdStrings = AppStrings().apply {
     export = "Ekspor"
     import = "Impor"
     aboutUangKu = "Tentang UangKu"
-    aboutDescription = "v0.4.0 — pencatat keuangan pribadi yang full offline, tanpa login. " +
+    aboutDescription = "v0.5.0 — pencatat keuangan pribadi yang full offline, tanpa login. " +
         "Semua data tersimpan di perangkat ini saja."
     deleteAllData = "Hapus Semua Data"
     backupSaved = "Backup tersimpan."
@@ -898,7 +898,7 @@ val EnStrings = AppStrings().apply {
     export = "Export"
     import = "Import"
     aboutUangKu = "About UangKu"
-    aboutDescription = "v0.4.0 — a personal finance tracker that is fully offline, no login. " +
+    aboutDescription = "v0.5.0 — a personal finance tracker that is fully offline, no login. " +
         "All data stays on this device only."
     deleteAllData = "Delete All Data"
     backupSaved = "Backup saved."
