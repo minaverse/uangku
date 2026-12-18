@@ -22,9 +22,9 @@ Catat pemasukan dan pengeluaran, atur budget, kejar target tabungan, dan scan st
 
 <table align="center"><tr>
 <td align="center"><img src="docs/screenshots/p-home.png" width="170" alt="Home" /></td>
-<td align="center"><img src="docs/screenshots/p-tema.png" width="170" alt="Tema Kartu" /></td>
+<td align="center"><img src="docs/screenshots/p-laporan.png" width="170" alt="Laporan" /></td>
 <td align="center"><img src="docs/screenshots/p-transaksi.png" width="170" alt="Transaksi" /></td>
-<td align="center"><img src="docs/screenshots/p-report.png" width="170" alt="Laporan Keuangan" /></td>
+<td align="center"><img src="docs/screenshots/p-tema.png" width="170" alt="Tema Kartu" /></td>
 </tr></table>
 
 ## Fitur
