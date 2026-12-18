@@ -22,6 +22,10 @@ Catat pemasukan dan pengeluaran, atur budget, kejar target tabungan, dan scan st
 
 </div>
 
+![UangKu](docs/thumbnail-landscape.png)
+
+UangKu adalah money tracker offline tanpa login. Semua data tersimpan lokal di HP kamu, tanpa izin internet. Catat pemasukan dan pengeluaran, kelola banyak dompet, buat budget dan target tabungan, scan struk, import mutasi bank dan e-wallet, lalu lihat laporan total asetmu dalam satu tempat.
+
 ## Tampilan
 
 <table align="center"><tr>
