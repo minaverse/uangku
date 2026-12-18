@@ -34,10 +34,11 @@ Catat pemasukan dan pengeluaran, atur budget, kejar target tabungan, dan scan st
 - **Laporan keuangan** — periode Bulan/Kuartal/Tahun, perbandingan periode sebelumnya, grafik arus kas 6 bulan, pengeluaran terbesar, insight lokal, ekspor CSV
 - **Budget** — batas bulanan total dan per kategori dengan progress bar dan peringatan saat mendekati batas
 - **Target Tabungan** — bikin goal, setor dan tarik dari dompet, progress dan estimasi waktu tercapai
-- **Budgeting Challenge** — tantangan hemat mingguan/bulanan untuk kategori yang boros
+- **Tantangan Hemat di Home** — tantangan hemat mingguan/bulanan untuk kategori yang boros, langsung terlihat di Home di bawah Target Tabungan
+- **Filter transaksi satu baris** — Tipe, Tanggal, dan Kategori dalam satu baris, ketuk untuk membuka pilihannya
 - **Pengingat harian** — notifikasi lembut buat mencatat transaksi, jam bisa diatur
 - **Widget layar utama** — kartu Total Saldo seperti di Home: saldo, perubahan bulan ini, pemasukan, dan pengeluaran sekilas pandang
-- **Tema kartu saldo** — pilihan warna, wallpaper foto sendiri, efek kaca (glass) yang bisa dimatikan, dan avatar profil
+- **Tema Kartu** — pilihan warna, wallpaper foto sendiri dengan crop presisi, efek gradient liquid glass yang bisa dimatikan (tampilan flat seperti semula), dan avatar profil custom dari foto
 - **Bahasa Indonesia / English** dan **tampilan Terang / Gelap / mengikuti Sistem**
 - **Kunci aplikasi** dengan PIN, sembunyikan saldo (menetap sampai kamu tampilkan lagi), backup dan restore data lokal (JSON)
 - **Kontak support** langsung dari aplikasi via Telegram [Minaverse Dev](https://t.me/minaverse_dev)
