@@ -7,9 +7,14 @@
 **Aplikasi money tracker Android yang full offline, tanpa login, tanpa iklan.**
 Catat pemasukan dan pengeluaran, atur budget, kejar target tabungan, dan scan struk langsung di HP kamu.
 
-[![Version](https://img.shields.io/badge/Version-v1.2.0-6366F1?style=for-the-badge)](https://github.com/minaverse/uangku/releases/latest)
+[![Release](https://img.shields.io/github/v/release/minaverse/uangku?style=for-the-badge&label=Release&color=6366F1)](https://github.com/minaverse/uangku/releases/latest)
+[![License](https://img.shields.io/github/license/minaverse/uangku?style=for-the-badge&label=License&color=F97316)](https://github.com/minaverse/uangku/blob/main/PLUS_JAKARTA_SANS_LICENSE.txt)
+[![Downloads](https://img.shields.io/github/downloads/minaverse/uangku/total?style=for-the-badge&label=Downloads&color=22C55E)](https://github.com/minaverse/uangku/releases)
+
 [![Android 14+](https://img.shields.io/badge/Android-14%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/minaverse/uangku/releases/latest)
 [![Offline](https://img.shields.io/badge/100%25-Offline-8B5CF6?style=for-the-badge)](https://github.com/minaverse/uangku)
+
+[Download](#download) · [Features](#fitur) · [Contributing](#contributing) · [Disclaimer](#disclaimer)
 
 [![CI](https://github.com/minaverse/uangku/actions/workflows/android.yml/badge.svg)](https://github.com/minaverse/uangku/actions/workflows/android.yml)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.5-7F52FF?logo=kotlin&logoColor=white)
@@ -86,6 +91,14 @@ Peringatan risiko:
 ## Privasi
 
 UangKu tidak meminta izin internet sama sekali. Data keuanganmu tidak pernah meninggalkan HP, kecuali file backup yang kamu ekspor sendiri.
+
+## Contributing
+
+Kontribusi terbuka. Untuk melaporkan bug atau mengusulkan fitur, buka [issue](https://github.com/minaverse/uangku/issues). Untuk perbaikan kode, buat pull request dari fork kamu dan jelaskan perubahan serta cara mengujinya.
+
+## Disclaimer
+
+UangKu adalah alat bantu pencatatan keuangan pribadi, bukan nasihat keuangan. Semua data tersimpan lokal di perangkat kamu, jadi backup data secara berkala adalah tanggung jawab kamu sendiri. Gunakan aplikasi ini atas risiko kamu sendiri.
 
 ---
 
