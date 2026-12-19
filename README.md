@@ -11,16 +11,15 @@ Catat pemasukan dan pengeluaran, atur budget, kejar target tabungan, dan scan st
 [![License](https://img.shields.io/github/license/minaverse/uangku?style=for-the-badge&label=License&color=F97316)](https://github.com/minaverse/uangku/blob/main/PLUS_JAKARTA_SANS_LICENSE.txt)
 [![Downloads](https://img.shields.io/github/downloads/minaverse/uangku/total?style=for-the-badge&label=Downloads&color=22C55E)](https://github.com/minaverse/uangku/releases)
 
-[![Android 14+](https://img.shields.io/badge/Android-14%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/minaverse/uangku/releases/latest)
-[![Offline](https://img.shields.io/badge/100%25-Offline-8B5CF6?style=for-the-badge)](https://github.com/minaverse/uangku)
-
 [Download](#download) · [Features](#fitur) · [Technology](#teknologi) · [Contributing](#contributing) · [Disclaimer](#disclaimer)
 
 </div>
 
 ![UangKu](docs/thumbnail-landscape.png)
 
+<p align="center">
 UangKu adalah money tracker offline tanpa login. Semua data tersimpan lokal di HP kamu, tanpa izin internet. Catat pemasukan dan pengeluaran, kelola banyak dompet, buat budget dan target tabungan, scan struk, import mutasi bank dan e-wallet, lalu lihat laporan total asetmu dalam satu tempat.
+</p>
 
 ## Tampilan
 
