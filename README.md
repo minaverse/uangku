@@ -34,15 +34,16 @@ UangKu adalah money tracker offline tanpa login. Semua data tersimpan lokal di H
 
 - **Catat transaksi cepat** — tombol + membuka pilihan Tambah Manual, Scan Struk, atau Pindah Saldo; multi-transaksi dalam sekali simpan, kalkulator bawaan, dan transaksi berulang bulanan
 - **Scan struk lokal** — foto atau pilih gambar struk, total dan nama toko dibaca langsung di HP (ML Kit on-device), kamu periksa dulu sebelum disimpan
-- **Laporan keuangan** — periode Bulan/Kuartal/Tahun, perbandingan periode sebelumnya, grafik arus kas 6 bulan, pengeluaran terbesar, insight lokal, ekspor CSV
+- **Laporan keuangan** — periode Bulan/Kuartal/Tahun, perbandingan periode sebelumnya, grafik arus kas 6 bulan, pengeluaran terbesar, insight lokal, ekspor PDF dan CSV
 - **Total Aset & Komposisi Aset** — kartu total aset dan donut komposisi per dompet di tab Laporan, di atas laporan pemasukan/pengeluaran bulanan
 - **Budget** — batas bulanan total dan per kategori dengan progress bar dan peringatan saat mendekati batas
 - **Target Tabungan** — bikin goal, setor dan tarik dari dompet, progress dan estimasi waktu tercapai
 - **Tantangan Hemat di Home** — tantangan hemat mingguan/bulanan untuk kategori yang boros, langsung terlihat di Home di bawah Target Tabungan
 - **Filter transaksi satu baris** — Tipe, Tanggal, dan Kategori dalam satu baris, ketuk untuk membuka pilihannya
 - **Pengingat harian** — notifikasi lembut buat mencatat transaksi, jam bisa diatur
+- **Pengingat Tagihan** — catat tagihan bulanan sekali, diingatkan H-1 dan hari jatuh tempo, bayar langsung tercatat sebagai pengeluaran
 - **Widget layar utama** — kartu Total Saldo seperti di Home: saldo, perubahan bulan ini, pemasukan, dan pengeluaran sekilas pandang
-- **Tema Kartu** — pilihan warna, wallpaper foto sendiri dengan crop presisi, efek gradient liquid glass yang bisa dimatikan (tampilan flat seperti semula), dan avatar profil custom dari foto
+- **Tema Kartu** — pilihan warna, enam tema grafis (Hutan, Pantai, Sakura, Ninja, Mobil, Future Robot), wallpaper foto sendiri dengan crop presisi, efek gradient liquid glass yang bisa dimatikan (tampilan flat seperti semula), dan avatar profil custom dari foto
 - **Bahasa Indonesia / English** dan **tampilan Terang / Gelap / mengikuti Sistem**
 - **Kunci aplikasi** dengan PIN, sembunyikan saldo (menetap sampai kamu tampilkan lagi), backup dan restore data lokal (JSON)
 - **Import mutasi bank & e-wallet** — dari PDF, CSV, atau gambar, diperiksa dulu sebelum disimpan
@@ -54,15 +55,15 @@ UangKu adalah money tracker offline tanpa login. Semua data tersimpan lokal di H
 
 Unduh APK terbaru dari halaman Release:
 
-[![Download UangKu Stable](docs/button-stable.png)](https://github.com/minaverse/uangku/releases/tag/v1.2.0)
+[![Download UangKu Stable v1.3.0](docs/button-stable.png)](https://github.com/minaverse/uangku/releases/tag/v1.3.0)
 
 Syarat: **Android 14 ke atas**. Ukuran APK sekitar 24 MB. Install langsung menimpa versi sebelumnya, data tetap aman.
 
 ## Canary
 
-Versi canary adalah build prerelease untuk mencoba fitur baru sebelum masuk stable. Download stable v1.2.0 di atas tetap pilihan utama untuk pemakaian harian.
+Versi canary adalah build prerelease untuk mencoba fitur baru sebelum masuk stable. Download stable v1.3.0 di atas tetap pilihan utama untuk pemakaian harian.
 
-[![Download UangKu Canary](docs/button-canary.png)](https://github.com/minaverse/uangku/releases/tag/v1.1.0-canary.1)
+[![Download UangKu Canary v1.3.0-canary.1](docs/button-canary.png)](https://github.com/minaverse/uangku/releases/tag/v1.3.0-canary.1)
 
 Fitur khusus canary:
 
