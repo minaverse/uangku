@@ -7,8 +7,6 @@
 **Aplikasi money tracker Android yang full offline, tanpa login, tanpa iklan.**
 Catat pemasukan dan pengeluaran, atur budget, kejar target tabungan, dan scan struk langsung di HP kamu.
 
-<a href="https://github.com/minaverse/uangku/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD%20UANGKU-APK%20TERBARU-6366F1?style=for-the-badge&logo=android&logoColor=white" height="56" alt="Download UangKu APK terbaru" /></a>
-
 [![Version](https://img.shields.io/badge/Version-v1.2.0-6366F1?style=for-the-badge)](https://github.com/minaverse/uangku/releases/latest)
 [![Android 14+](https://img.shields.io/badge/Android-14%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/minaverse/uangku/releases/latest)
 [![Offline](https://img.shields.io/badge/100%25-Offline-8B5CF6?style=for-the-badge)](https://github.com/minaverse/uangku)
