@@ -1,5 +1,8 @@
 package tech.minaverse.uangku
 
+import android.os.Handler
+import android.os.Looper
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -8,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,8 +21,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -27,14 +35,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.SpanStyle
@@ -56,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
@@ -74,7 +85,8 @@ fun HomeScreen(
     onOpenGoals: () -> Unit = {},
     onOpenScan: () -> Unit = {},
     onOpenChallenges: () -> Unit = {},
-    onOpenReminder: () -> Unit = {}
+    onOpenReminder: () -> Unit = {},
+    onOpenBills: () -> Unit = {}
 ) {
     val p = LocalPalette.current
     val s = LocalStrings.current
@@ -165,9 +177,19 @@ fun HomeScreen(
                 ) {
                     Text(
                         buildAnnotatedString {
-                            append("$greeting, ")
-                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                                append(snap.userName)
+                            // Arabic: Arabic comma + bidi-isolated name so
+                            // "ليلة سعيدة، Karina" orders/punctuates right.
+                            if (s.language.isRtl) {
+                                append("$greeting\u060C \u2068")
+                                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                                    append(snap.userName)
+                                }
+                                append("\u2069")
+                            } else {
+                                append("$greeting, ")
+                                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                                    append(snap.userName)
+                                }
                             }
                         },
                         color = p.textPrimary,
@@ -255,9 +277,29 @@ fun HomeScreen(
                 // white circles, clearly visible. Gradient Effect
                 // toggle off = clean card (helpers draw nothing).
                 GradientSheen()
-                GradientBubble(size = 170, x = 152, y = -48, alpha = if (p.glassEnabled) 0.14f else 0.10f)
-                GradientBubble(size = 110, x = 232, y = 82, alpha = if (p.glassEnabled) 0.11f else 0.08f)
-                if (p.glassEnabled) GradientBubble(size = 56, x = 36, y = 118, alpha = 0.10f)
+                // Decoration is anchored to the physical right (art
+                // bottom-right); in Arabic RTL the label moves to the
+                // right/start side, so mirror decoration to the left
+                // to keep it clear of the text.
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer {
+                            scaleX = if (s.language.isRtl) -1f else 1f
+                        }
+                ) {
+                    GradientBubble(size = 170, x = 152, y = -48, alpha = if (p.glassEnabled) 0.14f else 0.10f)
+                    GradientBubble(size = 110, x = 232, y = 82, alpha = if (p.glassEnabled) 0.11f else 0.08f)
+                    if (p.glassEnabled) GradientBubble(size = 56, x = 36, y = 118, alpha = 0.10f)
+                    // Illustrated themes draw their artwork over the
+                    // bubbles, behind the text; always shown, even
+                    // with the Gradient Effect off. Other themes
+                    // draw nothing, keeping the flat public look.
+                    CardThemeArt(
+                        snap.balanceCardTheme,
+                        Modifier.matchParentSize()
+                    )
+                }
                 Column(modifier = Modifier.padding(22.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -349,26 +391,34 @@ fun HomeScreen(
         }
         item {
             AppCard(modifier = Modifier.staggerIn(2)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceAround
-                ) {
-                    HomeQuickAction(AppIcons.ArrowUpCircle, s.expense, p.dangerSoft, p.danger) { onAddTx(TxType.EXPENSE) }
-                    HomeQuickAction(AppIcons.ArrowDownCircle, s.income, p.successSoft, p.success) { onAddTx(TxType.INCOME) }
-                    HomeQuickAction(AppIcons.Swap, s.transfer, p.lavender, p.primary) { onTransfer() }
-                    HomeQuickAction(AppIcons.Pie, s.budget, p.warningSoft, p.warning) { onOpenBudget() }
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    HomeQuickAction(AppIcons.ArrowUpCircle, s.expense, p.dangerSoft, p.danger, Modifier.weight(1f)) { onAddTx(TxType.EXPENSE) }
+                    HomeQuickAction(AppIcons.ArrowDownCircle, s.income, p.successSoft, p.success, Modifier.weight(1f)) { onAddTx(TxType.INCOME) }
+                    HomeQuickAction(AppIcons.Swap, s.transfer, p.lavender, p.primary, Modifier.weight(1f)) { onTransfer() }
+                    HomeQuickAction(AppIcons.Pie, s.budget, p.warningSoft, p.warning, Modifier.weight(1f)) { onOpenBudget() }
+                }
+            }
+        }
+        nearestBill(snap.bills)?.let { bill ->
+            item {
+                Box(modifier = Modifier.staggerIn(3)) {
+                    NearestBillCard(
+                        bill = bill,
+                        walletName = snap.wallet(bill.walletId)?.name,
+                        onClick = onOpenBills
+                    )
                 }
             }
         }
         item {
             Column(modifier = Modifier.staggerIn(3)) {
-                SectionTitle(s.myWallets, s.addPlus) { showAddWallet = true }
+                SectionTitle(s.myWallets, s.addPlus, actionPlus = true) { showAddWallet = true }
                 Spacer(Modifier.height(12.dp))
                 if (snap.wallets.isEmpty()) {
                     AppCard {
                         EmptyState(
                             AppIcons.Wallet, s.noWallets, s.addFirstWallet,
-                            ctaText = s.addWalletPlus
+                            ctaText = s.addWalletPlus, ctaPlus = true
                         ) { showAddWallet = true }
                     }
                 } else {
@@ -427,7 +477,7 @@ fun HomeScreen(
                                     )
                                     Text(
                                         if (hideBalance) "Rp ••••••"
-                                        else formatRupiah(snap.walletBalance(wallet.id)),
+                                        else formatMoney(snap.walletBalance(wallet.id), wallet.currency),
                                         color = Color.White, fontWeight = FontWeight.ExtraBold,
                                         fontSize = 19.sp, maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -445,10 +495,21 @@ fun HomeScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
-                                    imageVector = AppIcons.Plus, contentDescription = null,
-                                    tint = p.primary, modifier = Modifier.size(30.dp)
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .requiredSize(44.dp)
+                                        .clip(CircleShape)
+                                        .background(p.lavender),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = AppIcons.Plus,
+                                        contentDescription = null,
+                                        tint = p.primary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
                                 Text(s.add, color = p.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
@@ -484,7 +545,7 @@ fun HomeScreen(
                                 DonutCenterAmount(
                                     amount = monthExpense,
                                     hidden = hideBalance,
-                                    english = s.language == AppLanguage.EN,
+                                    english = s.language != AppLanguage.ID && s.language != AppLanguage.JV,
                                     donutSizeDp = 150,
                                     color = p.textPrimary
                                 )
@@ -668,7 +729,7 @@ fun HomeScreen(
                 if (snap.transactions.isEmpty()) {
                     EmptyState(
                         AppIcons.Bill, s.noTransactions, s.startRecording,
-                        ctaText = s.recordTransactionPlus
+                        ctaText = s.recordTransactionPlus, ctaPlus = true
                     ) { onAddTx(TxType.EXPENSE) }
                 } else {
                     val latest = snap.transactions.take(5)
@@ -699,12 +760,14 @@ private fun HomeQuickAction(
     label: String,
     background: Color,
     tint: Color,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 26.dp,
     onClick: () -> Unit
 ) {
     val p = LocalPalette.current
     val source = remember { MutableInteractionSource() }
     Column(
-        modifier = Modifier
+        modifier = modifier
             .pressScale(source)
             .clip(RoundedCornerShape(16.dp))
             .clickable(interactionSource = source, indication = null) { onClick() }
@@ -712,19 +775,20 @@ private fun HomeQuickAction(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            modifier = Modifier.size(58.dp).clip(CircleShape).background(background),
+            modifier = Modifier.requiredSize(58.dp).clip(CircleShape).background(background),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon, contentDescription = null, tint = tint,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.requiredSize(iconSize)
             )
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-            color = p.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
+            label, color = p.textPrimary, fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }
@@ -759,6 +823,7 @@ private fun BalanceMiniStat(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WalletDialog(controller: Controller, wallet: Wallet?, onDismiss: () -> Unit) {
     val p = LocalPalette.current
@@ -770,33 +835,265 @@ fun WalletDialog(controller: Controller, wallet: Wallet?, onDismiss: () -> Unit)
     }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var currency by remember { mutableStateOf(wallet?.currency ?: "IDR") }
+    var rateDigits by remember {
+        mutableStateOf(
+            wallet?.manualRateMilli?.takeIf { it > 0L }
+                ?.let { ((it + 500L) / 1000L).toString() } ?: ""
+        )
+    }
+    // Exact milli rate behind the whole-rupiah field, so saving without
+    // touching the field keeps an online rate's precision. A manual edit
+    // switches back to the typed whole-rupiah value.
+    var rateMilliExact by remember { mutableStateOf(wallet?.manualRateMilli ?: 0L) }
+    var rateManuallyEdited by remember { mutableStateOf(false) }
+    var fetchingRateCode by remember { mutableStateOf<String?>(null) }
+    var rateFetchFailed by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    fun pickCurrency(code: String) {
+        if (code == currency) return
+        currency = code
+        rateManuallyEdited = false
+        rateFetchFailed = false
+        if (code == "IDR") {
+            rateDigits = ""
+            rateMilliExact = 0L
+            fetchingRateCode = null
+            return
+        }
+        val stored = storedOnlineRateMilli(controller.store, code)
+        if (stored != null) {
+            rateMilliExact = stored
+            rateDigits = ((stored + 500L) / 1000L).toString()
+            fetchingRateCode = null
+            return
+        }
+        // No stored online rate yet: fetch just this currency code.
+        rateDigits = ""
+        rateMilliExact = 0L
+        fetchingRateCode = code
+        Thread {
+            val result = runCatching { fetchOnlineRates(listOf(code)) }
+            Handler(Looper.getMainLooper()).post {
+                if (fetchingRateCode == code) fetchingRateCode = null
+                result.onSuccess { rates ->
+                    saveOnlineRates(controller.store, rates)
+                    val milli = rates.ratesMilli[code]
+                    // Never overwrite a rate the user typed meanwhile.
+                    if (milli != null && currency == code && !rateManuallyEdited) {
+                        rateMilliExact = milli
+                        rateDigits = ((milli + 500L) / 1000L).toString()
+                    }
+                }.onFailure {
+                    if (currency == code && !rateManuallyEdited) rateFetchFailed = true
+                }
+            }
+        }.start()
+    }
+
+    fun save() {
+        if (name.isBlank()) {
+            error = s.walletNameEmpty
+        } else {
+            val initial = parseAmount(initialDigits) ?: 0L
+            val rateMilli = when {
+                currency == "IDR" -> 0L
+                rateManuallyEdited -> (parseAmount(rateDigits) ?: 0L) * 1000L
+                rateMilliExact > 0L -> rateMilliExact
+                else -> (parseAmount(rateDigits) ?: 0L) * 1000L
+            }
+            if (wallet == null) controller.store.addWallet(
+                name.trim(), icon, initial, currency, rateMilli
+            )
+            else controller.store.updateWallet(
+                wallet.id, name.trim(), icon, initial, currency, rateMilli
+            )
+            controller.reload()
+            onDismiss()
+        }
+    }
+
+    // Bottom sheet in the same style as the language / export sheets.
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = p.surface,
-        title = { Text(if (wallet == null) s.addWallet else s.editWallet, fontWeight = FontWeight.Bold, color = p.textPrimary) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp)
+                    .size(width = 44.dp, height = 5.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(p.textMuted.copy(alpha = 0.45f))
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = sheetMaxHeight())
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 20.dp)
+                .padding(top = 14.dp, bottom = 24.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(p.lavender),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val previewVector = emojiVectorIcon(icon)
+                    if (previewVector != null) {
+                        Icon(
+                            imageVector = previewVector,
+                            contentDescription = null,
+                            tint = p.primary,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    } else {
+                        Text(icon, fontSize = 23.sp)
+                    }
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        if (wallet == null) s.addWallet else s.editWallet,
+                        fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
+                        color = p.textPrimary, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        name.ifBlank { s.walletName } + " \u00B7 " + currency,
+                        color = p.textSecondary, fontSize = 13.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 AppTextField(name, { name = it }, s.walletName)
                 IconPicker(selected = icon, choices = WalletIcons) { icon = it }
                 AmountField(
                     digits = initialDigits, onDigitsChange = { initialDigits = it },
-                    label = s.initialBalanceNotIncome
+                    label = s.initialBalanceNotIncome,
+                    symbol = currencySymbol(currency)
                 )
+                Text(
+                    s.currencyLabel,
+                    fontWeight = FontWeight.ExtraBold, color = p.textPrimary,
+                    fontSize = 15.sp
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SupportedCurrencies.forEach { code ->
+                        ChoiceChip(code, selected = currency == code) { pickCurrency(code) }
+                    }
+                }
+                if (currency != "IDR") {
+                    AmountField(
+                        digits = rateDigits,
+                        onDigitsChange = {
+                            rateDigits = it
+                            rateManuallyEdited = true
+                            rateFetchFailed = false
+                        },
+                        label = s.rateLabel(currency)
+                    )
+                    Text(
+                        when {
+                            fetchingRateCode == currency -> s.fetchingRate
+                            rateFetchFailed -> s.rateFetchFailed
+                            else -> s.rateAutoFilledHint
+                        },
+                        color = if (rateFetchFailed) p.danger else p.textSecondary,
+                        fontSize = 13.sp, lineHeight = 18.sp
+                    )
+                }
                 if (error != null) Text(error!!, color = p.danger, fontSize = 13.sp)
-                if (wallet != null) {
-                    if (!confirmDelete) {
-                        TextButton(onClick = { confirmDelete = true }) {
-                            Text(s.deleteWallet, color = p.danger)
+            }
+            if (wallet != null) {
+                Spacer(Modifier.height(18.dp))
+                HorizontalDivider(color = p.border.copy(alpha = 0.7f))
+                Spacer(Modifier.height(14.dp))
+                if (!confirmDelete) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(p.dangerSoft)
+                            .border(
+                                1.dp, p.danger.copy(alpha = 0.45f),
+                                RoundedCornerShape(18.dp)
+                            )
+                            .clickable { confirmDelete = true }
+                            .padding(vertical = 15.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = AppIcons.Trash,
+                                contentDescription = null,
+                                tint = p.danger,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(9.dp))
+                            Text(
+                                s.deleteWallet, color = p.danger,
+                                fontWeight = FontWeight.ExtraBold, fontSize = 15.sp
+                            )
                         }
-                    } else {
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(p.dangerSoft)
+                            .border(
+                                1.dp, p.danger.copy(alpha = 0.45f),
+                                RoundedCornerShape(18.dp)
+                            )
+                            .padding(16.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = AppIcons.Trash,
+                                contentDescription = null,
+                                tint = p.danger,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(9.dp))
+                            Text(
+                                s.deleteWallet, color = p.danger,
+                                fontWeight = FontWeight.ExtraBold, fontSize = 15.sp
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
                         Text(
                             s.deleteWalletConfirm,
-                            fontSize = 13.sp, color = p.textPrimary
+                            fontSize = 13.sp, lineHeight = 18.sp,
+                            color = p.textPrimary
                         )
+                        Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { confirmDelete = false }) { Text(s.cancel) }
+                            OutlinedButton(
+                                onClick = { confirmDelete = false },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f)
+                            ) { Text(s.cancel) }
                             Button(
                                 onClick = {
                                     if (controller.store.deleteWallet(wallet.id)) {
@@ -807,32 +1104,53 @@ fun WalletDialog(controller: Controller, wallet: Wallet?, onDismiss: () -> Unit)
                                         confirmDelete = false
                                     }
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = p.danger)
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = p.danger
+                                ),
+                                modifier = Modifier.weight(1f)
                             ) { Text(s.yesDelete) }
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (name.isBlank()) {
-                        error = s.walletNameEmpty
-                    } else {
-                        val initial = parseAmount(initialDigits) ?: 0L
-                        if (wallet == null) controller.store.addWallet(name.trim(), icon, initial)
-                        else controller.store.updateWallet(wallet.id, name.trim(), icon, initial)
-                        controller.reload()
-                        onDismiss()
-                    }
-                },
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
-            ) { Text(s.save) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } }
-    )
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(11.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(p.surfaceVariant)
+                        .border(1.dp, p.border, RoundedCornerShape(16.dp))
+                        .clickable { onDismiss() }
+                        .padding(vertical = 15.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        s.cancel, color = p.textPrimary,
+                        fontWeight = FontWeight.ExtraBold, fontSize = 15.sp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(PrimaryGradient)
+                        .clickable { save() }
+                        .padding(vertical = 15.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        s.save, color = Color.White,
+                        fontWeight = FontWeight.ExtraBold, fontSize = 15.sp
+                    )
+                }
+            }
+        }
+    }
 }
 
 // ---------------- Budget ----------------
@@ -895,7 +1213,10 @@ fun BudgetScreen(controller: Controller, onClose: () -> Unit) {
         }
         item {
             AppCard {
-                SectionTitle(s.monthlyBudget, if (totalBudget == null) s.setPlus else s.change) {
+                SectionTitle(
+                    s.monthlyBudget, if (totalBudget == null) s.setPlus else s.change,
+                    actionPlus = totalBudget == null
+                ) {
                     editTarget = -1L
                     showEdit = true
                 }
@@ -972,16 +1293,16 @@ fun BudgetScreen(controller: Controller, onClose: () -> Unit) {
         }
         item {
             // Same structure as Budget Bulanan above: heading and its
-            // "+ Tambah" action live inside the card via SectionTitle,
+            // "Tambah" action lives inside the card via SectionTitle,
             // so both budget sections read uniformly.
             AppCard {
-                SectionTitle(s.budgetByCategory, s.addPlus) { showAddCategory = true }
+                SectionTitle(s.budgetByCategory, s.addPlus, actionPlus = true) { showAddCategory = true }
                 Spacer(Modifier.height(14.dp))
                 if (categoryBudgets.isEmpty()) {
                     EmptyState(
                         AppIcons.Pie, s.noCategoryBudget,
                         s.categoryBudgetExample,
-                        ctaText = s.addCategoryBudgetPlus
+                        ctaText = s.addCategoryBudgetPlus, ctaPlus = true
                     ) { showAddCategory = true }
                 } else {
                     categoryBudgets.forEachIndexed { index, budget ->
@@ -1072,87 +1393,114 @@ fun BudgetScreen(controller: Controller, onClose: () -> Unit) {
             category.type == TxType.EXPENSE && !category.hidden &&
                 categoryBudgets.none { it.categoryId == category.id }
         }
-        AlertDialog(
-            onDismissRequest = { showAddCategory = false },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = p.surface,
-            title = { Text(s.chooseCategory, fontWeight = FontWeight.Bold, color = p.textPrimary) },
-            text = {
-                if (available.isEmpty()) {
-                    Text(s.allCategoriesHaveBudget, color = p.textSecondary)
-                } else {
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                        for (category in available) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable {
-                                        editTarget = category.id
-                                        showAddCategory = false
-                                        showEdit = true
-                                    }
-                                    .padding(vertical = 8.dp, horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                CategoryIcon(category.icon, category.id, size = 38, categoryName = category.name)
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    s.categoryName(category.name), color = p.textPrimary,
-                                    fontWeight = FontWeight.SemiBold, maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Icon(
-                                    imageVector = AppIcons.ChevronRight, contentDescription = null,
-                                    tint = p.textMuted, modifier = Modifier.size(20.dp)
-                                )
+        // Bottom sheet in the same style as the language / wallet sheets.
+        AppBottomSheet(onDismiss = { showAddCategory = false }) {
+            SheetHeader(
+                icon = AppIcons.Pie,
+                title = s.chooseCategory,
+                subtitle = s.budgetByCategory
+            )
+            Spacer(Modifier.height(14.dp))
+            if (available.isEmpty()) {
+                Text(
+                    s.allCategoriesHaveBudget, color = p.textSecondary,
+                    fontSize = 14.sp, lineHeight = 20.sp
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    for (category in available) {
+                        SheetPickerCard(
+                            title = s.categoryName(category.name),
+                            compact = true,
+                            onClick = {
+                                editTarget = category.id
+                                showAddCategory = false
+                                showEdit = true
                             }
+                        ) {
+                            CategoryIcon(
+                                category.icon, category.id, size = 42,
+                                categoryName = category.name
+                            )
                         }
                     }
                 }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { showAddCategory = false }) { Text(s.close) } }
-        )
+            }
+            Spacer(Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { showAddCategory = false }
+                    .padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    s.close, color = p.textSecondary,
+                    fontWeight = FontWeight.Bold, fontSize = 15.sp
+                )
+            }
+        }
     }
 
     if (showEdit) {
         val categoryId = if (editTarget == -1L) null else editTarget
         val existing = snap.budgets.firstOrNull { it.categoryId == categoryId }
+        val category = categoryId?.let { snap.category(it) }
         val title = if (categoryId == null) s.monthlyBudget
-        else s.budgetForCategory(s.categoryName(snap.category(categoryId)?.name ?: ""))
+        else s.budgetForCategory(s.categoryName(category?.name ?: ""))
         var digits by remember(editTarget) {
             mutableStateOf(existing?.limit?.toString() ?: "")
         }
-        AlertDialog(
-            onDismissRequest = { showEdit = false },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = p.surface,
-            title = { Text(title, fontWeight = FontWeight.Bold, color = p.textPrimary) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AmountField(digits, { digits = it }, s.limitPerMonth)
-                    Text(
-                        s.clearBudgetHint,
-                        color = p.textSecondary, fontSize = 12.sp
+        // Bottom sheet in the same style as the language / wallet sheets.
+        AppBottomSheet(onDismiss = { showEdit = false }) {
+            if (category != null) {
+                SheetHeader(
+                    title = title,
+                    subtitle = s.limitPerMonth
+                ) {
+                    CategoryIcon(
+                        category.icon, category.id, size = 52,
+                        categoryName = category.name
                     )
                 }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        controller.store.setBudget(categoryId, parseAmount(digits) ?: 0L)
-                        controller.reload()
-                        showEdit = false
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
-                ) { Text(s.save) }
-            },
-            dismissButton = { TextButton(onClick = { showEdit = false }) { Text(s.cancel) } }
-        )
+            } else {
+                SheetHeader(
+                    icon = AppIcons.Target,
+                    title = title,
+                    subtitle = s.budgetLimitOf(formatMonth(currentYm, s.locale))
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                AmountField(digits, { digits = it }, s.limitPerMonth)
+                Text(
+                    s.clearBudgetHint,
+                    color = p.textSecondary, fontSize = 13.sp, lineHeight = 18.sp
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            SheetActionButtons(
+                cancelLabel = s.cancel,
+                confirmLabel = s.save,
+                onCancel = { showEdit = false },
+                onConfirm = {
+                    controller.store.setBudget(categoryId, parseAmount(digits) ?: 0L)
+                    controller.reload()
+                    showEdit = false
+                }
+            )
+        }
     }
 }
 

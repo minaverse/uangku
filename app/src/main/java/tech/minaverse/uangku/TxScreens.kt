@@ -3,23 +3,30 @@ package tech.minaverse.uangku
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,20 +34,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
@@ -51,19 +52,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.ZoneOffset
 
 // ---------------- Transactions list ----------------
 
@@ -582,7 +588,7 @@ fun AddTransactionScreen(
                 },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(16.dp)
-            ) { Text(s.addTransactionPlus, fontWeight = FontWeight.Bold) }
+            ) { PlusLabel(s.addTransactionPlus, fontWeight = FontWeight.Bold) }
             if (error != null) Text(error!!, color = p.danger, fontSize = 13.sp)
             Spacer(Modifier.height(4.dp))
         }
@@ -845,90 +851,57 @@ private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: 
         }
         if (categories.isEmpty()) {
             Text(s.noMatchingCategory, color = p.textSecondary, fontSize = 13.sp)
-        } else {
-            for (rowCategories in categories.chunked(4)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (category in rowCategories) {
-                        val selected = entry.categoryId == category.id
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(
-                                    if (selected) p.lavender else p.bg
-                                )
-                                .then(
-                                    if (selected) Modifier.border(
-                                        2.dp, p.primary, RoundedCornerShape(16.dp)
-                                    ) else Modifier.border(
-                                        1.dp, p.border, RoundedCornerShape(16.dp)
-                                    )
-                                )
-                                .clickable { entry.categoryId = category.id }
-                                .padding(vertical = 10.dp, horizontal = 2.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            val categoryVector = categoryVectorIcon(category.name)
-                                ?: emojiVectorIcon(category.icon)
-                            if (categoryVector != null) {
-                                Icon(
-                                    imageVector = categoryVector, contentDescription = null,
-                                    tint = categoryColor(category.id),
-                                    modifier = Modifier.size(27.dp)
-                                )
-                            } else {
-                                Text(category.icon, fontSize = 24.sp)
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                s.categoryName(category.name), fontSize = 11.sp,
-                                lineHeight = 13.sp,
-                                color = p.textPrimary,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                maxLines = 2, softWrap = true,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                    repeat(4 - rowCategories.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
         }
-        TextButton(onClick = { showNewCategory = true }) { Text(s.newCategoryPlus) }
+        CategoryPickerGrid(
+            categories = categories,
+            selectedId = entry.categoryId,
+            onSelect = { entry.categoryId = it },
+            onNewCategory = { showNewCategory = true }
+        )
         DateField(entry.date) { entry.date = it }
         if (showRecurring) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(p.lavender)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(p.surfaceVariant)
+                    .border(1.dp, p.border, RoundedCornerShape(20.dp))
                     .clickable { entry.recurring = !entry.recurring }
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(15.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Checkbox(checked = entry.recurring, onCheckedChange = { entry.recurring = it })
+                Box(
+                    modifier = Modifier
+                        .requiredSize(48.dp)
+                        .clip(CircleShape)
+                        .background(p.lavender),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Repeat, contentDescription = null,
+                        tint = p.primary, modifier = Modifier.size(22.dp)
+                    )
+                }
+                Spacer(Modifier.width(13.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = AppIcons.Repeat, contentDescription = null,
-                            tint = p.primary, modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            s.recurringMonthly,
-                            color = p.textPrimary, fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Text(
+                        s.recurringMonthly,
+                        color = p.textPrimary, fontSize = 15.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         s.recurringMonthlyHint,
-                        color = p.textSecondary, fontSize = 11.sp,
+                        color = p.textSecondary, fontSize = 12.5.sp,
                         maxLines = 2, overflow = TextOverflow.Ellipsis
                     )
                 }
+                Spacer(Modifier.width(12.dp))
+                GradientSwitch(
+                    checked = entry.recurring,
+                    onCheckedChange = { entry.recurring = it }
+                )
             }
         }
     }
@@ -955,6 +928,171 @@ private fun EntryForm(controller: Controller, entry: EntryState, showRecurring: 
     }
 }
 
+/**
+ * Gradient switch for the recurring card: PrimaryGradient track when on,
+ * lavenderDeep when off, white knob sliding toward the end edge (mirrors
+ * in RTL). Material Switch cannot paint a gradient track.
+ */
+@Composable
+private fun GradientSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val p = LocalPalette.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val knobOffset by animateDpAsState(
+        targetValue = if (checked) 22.dp else 0.dp,
+        label = "recurringSwitchKnob"
+    )
+    Box(
+        modifier = Modifier
+            .requiredSize(width = 54.dp, height = 32.dp)
+            .clip(RoundedCornerShape(99.dp))
+            .then(
+                if (checked) Modifier.background(PrimaryGradient)
+                else Modifier.background(p.lavenderDeep)
+            )
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            )
+            .padding(4.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = if (rtl) -knobOffset else knobOffset)
+                .requiredSize(24.dp)
+                .clip(CircleShape)
+                .background(Color.White)
+        )
+    }
+}
+
+/**
+ * Category tiles for the transaction form (add/edit share EntryForm):
+ * original compact tile metrics, with a dashed "new category" tile as
+ * the last grid item instead of the old text link.
+ */
+@Composable
+private fun CategoryPickerGrid(
+    categories: List<Category>,
+    selectedId: Long?,
+    onSelect: (Long) -> Unit,
+    onNewCategory: () -> Unit
+) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    val tileShape = RoundedCornerShape(16.dp)
+    // Null slot = the dashed new-category tile, always last.
+    val slots: List<Category?> = categories + listOf(null)
+    // Fixed tile width so a partial last row (often just the dashed
+    // new-category tile) centers at the same tile size instead of
+    // stretching or hugging the start edge.
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val tileWidth = (maxWidth - 24.dp) / 4
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (rowSlots in slots.chunked(4)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(
+                    8.dp, Alignment.CenterHorizontally
+                )
+            ) {
+                for (category in rowSlots) {
+                    if (category == null) {
+                        val dashColor = p.primary.copy(alpha = 0.55f)
+                        Column(
+                            modifier = Modifier
+                                .width(tileWidth)
+                                .fillMaxHeight()
+                                .clip(tileShape)
+                                .drawBehind {
+                                    drawRoundRect(
+                                        color = dashColor,
+                                        cornerRadius = CornerRadius(16.dp.toPx()),
+                                        style = Stroke(
+                                            width = 1.5.dp.toPx(),
+                                            pathEffect = PathEffect.dashPathEffect(
+                                                floatArrayOf(7.dp.toPx(), 5.dp.toPx())
+                                            )
+                                        )
+                                    )
+                                }
+                                .clickable { onNewCategory() }
+                                .padding(vertical = 10.dp, horizontal = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Plus,
+                                contentDescription = s.newCategoryPlus,
+                                tint = p.primary, modifier = Modifier.size(27.dp)
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                s.newCategoryShort, fontSize = 11.sp,
+                                lineHeight = 13.sp,
+                                color = p.primary, fontWeight = FontWeight.Bold,
+                                maxLines = 2, softWrap = true,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    } else {
+                        val selected = selectedId == category.id
+                        Column(
+                            modifier = Modifier
+                                .width(tileWidth)
+                                .fillMaxHeight()
+                                .clip(tileShape)
+                                .background(if (selected) p.lavender else p.bg)
+                                .then(
+                                    if (selected) Modifier.border(
+                                        2.dp, p.primary, tileShape
+                                    ) else Modifier.border(
+                                        1.dp, p.border, tileShape
+                                    )
+                                )
+                                .clickable { onSelect(category.id) }
+                                .padding(vertical = 10.dp, horizontal = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            val categoryVector = categoryVectorIcon(category.name)
+                                ?: emojiVectorIcon(category.icon)
+                            if (categoryVector != null) {
+                                Icon(
+                                    imageVector = categoryVector,
+                                    contentDescription = null,
+                                    tint = categoryColor(category.id),
+                                    modifier = Modifier.size(27.dp)
+                                )
+                            } else {
+                                // Custom category: keep the user's stored emoji.
+                                Text(category.icon, fontSize = 24.sp)
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                s.categoryName(category.name), fontSize = 11.sp,
+                                lineHeight = 13.sp,
+                                color = p.textPrimary,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                maxLines = 2, softWrap = true,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+    }
+}
+
 @Composable
 private fun TypeToggle(
     label: String, selected: Boolean, color: Color, modifier: Modifier, onClick: () -> Unit
@@ -975,7 +1113,6 @@ private fun TypeToggle(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DateField(date: LocalDate, onDateChange: (LocalDate) -> Unit) {
     val p = LocalPalette.current
@@ -1011,27 +1148,17 @@ fun DateField(date: LocalDate, onDateChange: (LocalDate) -> Unit) {
         }
     }
     if (showPicker) {
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        )
-        DatePickerDialog(
-            onDismissRequest = { showPicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { millis ->
-                        onDateChange(
-                            Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
-                        )
-                    }
-                    showPicker = false
-                }) { Text(s.select) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPicker = false }) { Text(s.cancel) }
+        DatePickerSheet(
+            title = s.pickDate,
+            initialDate = date,
+            fallbackDate = date,
+            showQuickChips = true,
+            onDismiss = { showPicker = false },
+            onSelect = { picked ->
+                picked?.let { onDateChange(it) }
+                showPicker = false
             }
-        ) {
-            DatePicker(state = state)
-        }
+        )
     }
 }
 
@@ -1047,66 +1174,94 @@ fun NewCategoryDialog(
     var name by remember { mutableStateOf("") }
     var icon by remember { mutableStateOf("📦") }
     var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = p.surface,
-        title = {
-            Text(
-                if (type == TxType.INCOME) s.newIncomeCategory
-                else s.newExpenseCategory,
-                fontWeight = FontWeight.Bold, color = p.textPrimary
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                AppTextField(name, { name = it }, s.categoryName)
-                for (rowIcons in CategoryIconChoices.chunked(5)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (choice in rowIcons) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(
-                                        if (choice == icon) p.lavenderDeep
-                                        else p.track
-                                    )
-                                    .clickable { icon = choice },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                val choiceVector = emojiVectorIcon(choice)
-                                if (choiceVector != null) {
-                                    Icon(
-                                        imageVector = choiceVector, contentDescription = null,
-                                        tint = p.primary, modifier = Modifier.size(22.dp)
-                                    )
-                                } else {
-                                    Text(choice, fontSize = 20.sp)
-                                }
+
+    fun save() {
+        if (name.isBlank()) {
+            error = s.categoryNameEmpty
+        } else {
+            val id = controller.store.addCategory(name.trim(), icon, type)
+            controller.reload()
+            onCreated(id)
+        }
+    }
+
+    // Bottom sheet in the same style as the language / wallet sheets.
+    AppBottomSheet(onDismiss = onDismiss) {
+        SheetHeader(
+            title = if (type == TxType.INCOME) s.newIncomeCategory
+            else s.newExpenseCategory,
+            subtitle = name.ifBlank { s.categoryName }
+        ) {
+            val previewVector = emojiVectorIcon(icon)
+            if (previewVector != null) {
+                Icon(
+                    imageVector = previewVector, contentDescription = null,
+                    tint = p.primary, modifier = Modifier.size(26.dp)
+                )
+            } else {
+                Text(icon, fontSize = 23.sp)
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            AppTextField(name, { name = it }, s.categoryName)
+            for (rowIcons in CategoryIconChoices.chunked(5)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    for (choice in rowIcons) {
+                        // weight(1f) cell so the 5 circles spread across
+                        // the full sheet width instead of clustering left.
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                        Box(
+                            modifier = Modifier
+                                .requiredSize(52.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (choice == icon) p.lavenderDeep else p.track
+                                )
+                                .then(
+                                    if (choice == icon) {
+                                        Modifier.border(2.dp, p.primary, CircleShape)
+                                    } else Modifier
+                                )
+                                .clickable { icon = choice },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val choiceVector = emojiVectorIcon(choice)
+                            if (choiceVector != null) {
+                                Icon(
+                                    imageVector = choiceVector, contentDescription = null,
+                                    tint = p.primary, modifier = Modifier.size(24.dp)
+                                )
+                            } else {
+                                Text(choice, fontSize = 21.sp)
                             }
                         }
+                        }
                     }
+                    repeat(5 - rowIcons.size) { Spacer(Modifier.weight(1f)) }
                 }
-                if (error != null) Text(error!!, color = p.danger, fontSize = 13.sp)
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (name.isBlank()) {
-                        error = s.categoryNameEmpty
-                    } else {
-                        val id = controller.store.addCategory(name.trim(), icon, type)
-                        controller.reload()
-                        onCreated(id)
-                    }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
-            ) { Text(s.save) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } }
-    )
+            if (error != null) Text(error!!, color = p.danger, fontSize = 13.sp)
+        }
+        Spacer(Modifier.height(16.dp))
+        SheetActionButtons(
+            cancelLabel = s.cancel,
+            confirmLabel = s.save,
+            onCancel = onDismiss,
+            onConfirm = { save() }
+        )
+    }
 }
 
 @Composable
@@ -1122,42 +1277,50 @@ private fun CalculatorDialog(onDismiss: () -> Unit, onResult: (Long) -> Unit) {
         listOf("0", "000", "⌫", "+"),
         listOf("(", ")", "C", "=")
     )
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = p.surface,
-        title = { Text(s.calculator, fontWeight = FontWeight.Bold, color = p.textPrimary) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = expression, onValueChange = { expression = it },
-                    label = { Text(s.calculatorExample) }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
-                    colors = appFieldColors()
-                )
-                val preview = evalExpression(expression)
-                Text(
-                    if (preview != null) "= ${formatRupiah(kotlin.math.round(preview).toLong())}"
-                    else " ",
-                    color = p.textSecondary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
-                )
-                for (rowKeys in keys) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (key in rowKeys) {
-                            val isOperator = key in listOf("÷", "×", "-", "+", "=", "C", "⌫")
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(52.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(
-                                        when {
-                                            key == "=" -> PrimaryIndigo
-                                            isOperator -> p.lavender
-                                            else -> p.bg
-                                        }
-                                    )
-                                    .clickable {
+
+    // Bottom sheet in the same style as the language / wallet sheets.
+    AppBottomSheet(onDismiss = onDismiss) {
+        SheetHeader(
+            icon = AppIcons.Calculator,
+            title = s.calculator,
+            subtitle = s.calculatorExample
+        )
+        Spacer(Modifier.height(18.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedTextField(
+                value = expression, onValueChange = { expression = it },
+                label = { Text(s.calculatorExample) }, singleLine = true,
+                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+                colors = appFieldColors()
+            )
+            val preview = evalExpression(expression)
+            Text(
+                if (preview != null) "= ${formatRupiah(kotlin.math.round(preview).toLong())}"
+                else " ",
+                color = p.textSecondary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
+            )
+            for (rowKeys in keys) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (key in rowKeys) {
+                        val isOperator = key in listOf("÷", "×", "-", "+", "=", "C", "⌫")
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    when {
+                                        key == "=" -> PrimaryIndigo
+                                        isOperator -> p.lavender
+                                        else -> p.bg
+                                    }
+                                )
+                                .clickable {
                                     error = null
                                     when (key) {
                                         "C" -> expression = ""
@@ -1170,44 +1333,43 @@ private fun CalculatorDialog(onDismiss: () -> Unit, onResult: (Long) -> Unit) {
                                         }
                                         else -> expression += key
                                     }
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (key == "⌫") {
-                                    Icon(
-                                        imageVector = AppIcons.Backspace,
-                                        contentDescription = s.delete,
-                                        tint = p.primary, modifier = Modifier.size(22.dp)
-                                    )
-                                } else {
-                                    Text(
-                                        key, fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                                        color = when {
-                                            key == "=" -> Color.White
-                                            isOperator -> p.primary
-                                            else -> p.textPrimary
-                                        }
-                                    )
-                                }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (key == "⌫") {
+                                Icon(
+                                    imageVector = AppIcons.Backspace,
+                                    contentDescription = s.delete,
+                                    tint = p.primary, modifier = Modifier.size(22.dp)
+                                )
+                            } else {
+                                Text(
+                                    key, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                                    color = when {
+                                        key == "=" -> Color.White
+                                        isOperator -> p.primary
+                                        else -> p.textPrimary
+                                    }
+                                )
                             }
                         }
                     }
                 }
-                if (error != null) Text(error!!, color = p.danger, fontSize = 13.sp)
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val value = evalExpression(expression)
-                    if (value == null || value <= 0) error = s.invalidCalculation
-                    else onResult(kotlin.math.round(value).toLong())
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
-            ) { Text(s.use) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } }
-    )
+            if (error != null) Text(error!!, color = p.danger, fontSize = 13.sp)
+        }
+        Spacer(Modifier.height(16.dp))
+        SheetActionButtons(
+            cancelLabel = s.cancel,
+            confirmLabel = s.use,
+            onCancel = onDismiss,
+            onConfirm = {
+                val value = evalExpression(expression)
+                if (value == null || value <= 0) error = s.invalidCalculation
+                else onResult(kotlin.math.round(value).toLong())
+            }
+        )
+    }
 }
 
 // ---------------- Transfer ----------------

@@ -15,9 +15,14 @@ import androidx.compose.ui.unit.dp
  * 24dp viewport, ~1.9 stroke, round caps/joins, no fills except tiny dots.
  * Rendered through Material3 Icon, so the stroke takes the Icon tint.
  */
-private fun strokeIcon(name: String, block: PathBuilder.() -> Unit): ImageVector =
+private fun strokeIcon(
+    name: String,
+    autoMirror: Boolean = false,
+    block: PathBuilder.() -> Unit
+): ImageVector =
     ImageVector.Builder(
         name = name,
+        autoMirror = autoMirror,
         defaultWidth = 24.dp,
         defaultHeight = 24.dp,
         viewportWidth = 24f,
@@ -85,12 +90,11 @@ object AppIcons {
         dot(4f, 6f); dot(4f, 12f); dot(4f, 18f)
     }
     val Pie = strokeIcon("pie") {
+        // Full pie: circle outline with a quarter slice marked by
+        // radii to the top and right, same footprint as other icons.
+        circle(12f, 12f, 9f)
         moveTo(12f, 12f); verticalLineTo(3f)
-        arcTo(9f, 9f, 0f, true, true, 21f, 12f)
-        close()
-        moveTo(15f, 2.8f)
-        arcTo(9f, 9f, 0f, false, true, 21.2f, 9f)
-        horizontalLineTo(15f); close()
+        moveTo(12f, 12f); horizontalLineTo(21f)
     }
     val User = strokeIcon("user") {
         circle(12f, 8f, 4f)
@@ -265,13 +269,13 @@ object AppIcons {
         circle(11f, 11f, 7f)
         moveTo(20.5f, 20.5f); lineTo(16.2f, 16.2f)
     }
-    val ChevronRight = strokeIcon("chevron-right") {
+    val ChevronRight = strokeIcon("chevron-right", autoMirror = true) {
         moveTo(9f, 5f); lineTo(16f, 12f); lineTo(9f, 19f)
     }
     val ChevronDown = strokeIcon("chevron-down") {
         moveTo(5f, 9f); lineTo(12f, 16f); lineTo(19f, 9f)
     }
-    val ChevronLeft = strokeIcon("chevron-left") {
+    val ChevronLeft = strokeIcon("chevron-left", autoMirror = true) {
         moveTo(15f, 5f); lineTo(8f, 12f); lineTo(15f, 19f)
     }
     val Close = strokeIcon("close") {
@@ -320,6 +324,14 @@ object AppIcons {
         moveTo(21f, 13f)
         curveTo(21f, 15.8f, 18.8f, 18f, 16f, 18f)
         horizontalLineTo(3f)
+    }
+    val Refresh = strokeIcon("refresh") {
+        moveTo(20f, 12f)
+        arcTo(8f, 8f, 0f, false, true, 12f, 20f)
+        arcTo(8f, 8f, 0f, false, true, 4f, 12f)
+        arcTo(8f, 8f, 0f, false, true, 12f, 4f)
+        arcTo(8f, 8f, 0f, false, true, 18.5f, 7.5f)
+        moveTo(21f, 3f); verticalLineTo(8f); horizontalLineTo(16f)
     }
     val Lock = strokeIcon("lock") {
         rrect(5f, 11f, 14f, 10f, 2f)

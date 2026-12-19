@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -31,8 +30,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -49,12 +46,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -108,9 +104,10 @@ object AvatarPackage {
 
     /**
      * Save a gallery photo as avatar: EXIF-aware, center-cropped square,
-     * downscaled to 512px JPEG in filesDir. The photo itself is NOT in
-     * the JSON backup (only the choice string is); restoring "photo:..."
-     * without the file falls back to the initial letter.
+     * downscaled to 512px JPEG in filesDir. The JSON backup embeds
+     * the photo as base64 ("avatarPhoto") next to the choice string;
+     * restoring an older backup without it falls back to the initial
+     * letter until the photo is picked again.
      */
     fun savePhoto(context: Context, uri: Uri): Boolean = runCatching {
         val bitmap = PhotoDecode.decode("avatar.savePhoto", context, uri) { w, h ->
@@ -300,26 +297,28 @@ fun AvatarCropEditor(uri: Uri, onCancel: () -> Unit, onSaved: () -> Unit) {
                             }
                     ) {
                         if (framePx > 0f) {
-                            // Integer layout shared with saveCropped.
+                            // Integer layout shared with saveCropped,
+                            // drawn pixel-exact on Canvas. The old
+                            // Image+requiredSize path converted the
+                            // integer display size px -> dp -> px,
+                            // which can round to a different pixel
+                            // size than the layout saveCropped used.
                             val frame = framePx.roundToInt()
                             val layout = CropGeometry.layout(
                                 bitmap.width, bitmap.height, frame, frame,
                                 zoom, offsetX, offsetY
                             )
-                            val density = LocalDensity.current
-                            // requiredSize: plain size() would be coerced to the frame
-                            // constraints, stretching the photo (FillBounds).
-                            Image(
-                                bitmap = imageBitmap, contentDescription = null,
-                                contentScale = ContentScale.FillBounds,
-                                modifier = Modifier
-                                    .requiredSize(
-                                        with(density) { layout.dispW.toDp() },
-                                        with(density) { layout.dispH.toDp() })
-                                    .offset {
-                                        IntOffset(layout.left, layout.top)
-                                    }
-                            )
+                            Canvas(Modifier.matchParentSize()) {
+                                drawImage(
+                                    image = imageBitmap,
+                                    dstOffset = IntOffset(
+                                        layout.left, layout.top
+                                    ),
+                                    dstSize = IntSize(
+                                        layout.dispW, layout.dispH
+                                    )
+                                )
+                            }
                         }
                         Box(Modifier.matchParentSize()
                             .border(2.dp, Color.White.copy(alpha = 0.7f), CircleShape))

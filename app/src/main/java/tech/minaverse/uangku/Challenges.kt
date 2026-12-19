@@ -23,9 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -135,7 +132,7 @@ fun ChallengesScreen(controller: Controller, onClose: () -> Unit) {
                         icon = ChallengeIcons.Flame,
                         title = s.noChallenges,
                         subtitle = s.noChallengesHint,
-                        ctaText = s.addChallenge,
+                        ctaText = s.addChallenge, ctaPlus = true,
                         onCta = { showCreate = true }
                     )
                 }
@@ -151,7 +148,7 @@ fun ChallengesScreen(controller: Controller, onClose: () -> Unit) {
             item {
                 GradientButton(
                     text = s.addChallenge,
-                    icon = AppIcons.Plus,
+                    icon = AppIcons.Plus, iconInCircle = true,
                     onClick = { showCreate = true }
                 )
             }
@@ -166,31 +163,27 @@ fun ChallengesScreen(controller: Controller, onClose: () -> Unit) {
         )
     }
     pendingStop?.let { challenge ->
-        AlertDialog(
-            onDismissRequest = { pendingStop = null },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = p.surface,
-            title = { Text(s.stopChallenge, fontWeight = FontWeight.Bold, color = p.textPrimary) },
-            text = {
-                Text(
-                    challengeDisplayName(snap, challenge, s),
-                    color = p.textSecondary
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        controller.store.deleteChallenge(challenge.id)
-                        controller.reload()
-                        pendingStop = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = p.danger)
-                ) { Text(s.yesStop) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingStop = null }) { Text(s.cancel) }
-            }
-        )
+        AppBottomSheet(onDismiss = { pendingStop = null }) {
+            SheetHeader(
+                icon = ChallengeIcons.Flame,
+                title = s.stopChallenge,
+                subtitle = challengeDisplayName(snap, challenge, s),
+                iconTint = p.danger,
+                previewBackground = p.dangerSoft
+            )
+            Spacer(Modifier.height(16.dp))
+            SheetActionButtons(
+                cancelLabel = s.cancel,
+                confirmLabel = s.yesStop,
+                onCancel = { pendingStop = null },
+                onConfirm = {
+                    controller.store.deleteChallenge(challenge.id)
+                    controller.reload()
+                    pendingStop = null
+                },
+                confirmDanger = true
+            )
+        }
     }
 }
 
@@ -347,118 +340,130 @@ private fun CreateChallengeDialog(controller: Controller, onDismiss: () -> Unit)
     var repeat by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = p.surface,
-        title = { Text(s.addChallenge, fontWeight = FontWeight.Bold, color = p.textPrimary) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                AppTextField(name, { name = it }, s.challengeName)
-                Text(
-                    s.selectCategories, fontWeight = FontWeight.SemiBold,
-                    color = p.textPrimary, fontSize = 13.sp
+    fun save() {
+        val limit = parseAmount(limitDigits) ?: 0L
+        when {
+            selectedIds.isEmpty() -> error = s.chooseCategoryFirst
+            limit <= 0L -> error = s.fillAmountFirst
+            else -> {
+                controller.store.addChallenge(
+                    name.trim(),
+                    selectedIds.toList(),
+                    limit,
+                    period,
+                    LocalDate.now().toString(),
+                    repeat
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    for (category in expenseCategories) {
-                        val selected = category.id in selectedIds
-                        ChoiceChip(
-                            label = s.categoryName(category.name),
-                            selected = selected,
-                            icon = categoryVectorIcon(category.name)
-                                ?: emojiVectorIcon(category.icon)
-                        ) {
-                            selectedIds = if (selected) {
-                                selectedIds - category.id
-                            } else {
-                                selectedIds + category.id
-                            }
-                        }
-                    }
-                }
-                AmountField(
-                    digits = limitDigits,
-                    onDigitsChange = { limitDigits = it },
-                    label = s.challengeLimit
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(50))
-                        .background(p.lavender)
-                        .padding(5.dp)
-                ) {
-                    ChallengePeriodToggle(
-                        label = s.weekly,
-                        selected = period == "weekly",
-                        modifier = Modifier.weight(1f)
-                    ) { period = "weekly" }
-                    ChallengePeriodToggle(
-                        label = s.monthly,
-                        selected = period == "monthly",
-                        modifier = Modifier.weight(1f)
-                    ) { period = "monthly" }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Repeat, contentDescription = null,
-                        tint = p.primary, modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        s.repeatChallenge, fontWeight = FontWeight.SemiBold,
-                        color = p.textPrimary, modifier = Modifier.weight(1f)
-                    )
-                    Switch(
-                        checked = repeat,
-                        onCheckedChange = { repeat = it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = p.primary,
-                            uncheckedTrackColor = p.lavenderDeep,
-                            uncheckedBorderColor = Color.Transparent
-                        )
-                    )
-                }
-                if (error != null) Text(error!!, color = p.danger, fontSize = 13.sp)
+                controller.reload()
+                onDismiss()
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val limit = parseAmount(limitDigits) ?: 0L
-                    when {
-                        selectedIds.isEmpty() -> error = s.chooseCategoryFirst
-                        limit <= 0L -> error = s.fillAmountFirst
-                        else -> {
-                            controller.store.addChallenge(
-                                name.trim(),
-                                selectedIds.toList(),
-                                limit,
-                                period,
-                                LocalDate.now().toString(),
-                                repeat
-                            )
-                            controller.reload()
-                            onDismiss()
+        }
+    }
+
+    // Bottom sheet in the same style as the language / wallet sheets.
+    AppBottomSheet(onDismiss = onDismiss) {
+        SheetHeader(
+            icon = ChallengeIcons.Flame,
+            title = s.addChallenge,
+            subtitle = name.ifBlank { s.challengesTitle } + " · " +
+                (if (period == "weekly") s.weekly else s.monthly),
+            iconTint = p.warning,
+            previewBackground = p.warningSoft
+        )
+        Spacer(Modifier.height(18.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            AppTextField(name, { name = it }, s.challengeName)
+            Text(
+                s.selectCategories, fontWeight = FontWeight.ExtraBold,
+                color = p.textPrimary, fontSize = 15.sp
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                for (category in expenseCategories) {
+                    val selected = category.id in selectedIds
+                    ChoiceChip(
+                        label = s.categoryName(category.name),
+                        selected = selected,
+                        icon = categoryVectorIcon(category.name)
+                            ?: emojiVectorIcon(category.icon)
+                    ) {
+                        selectedIds = if (selected) {
+                            selectedIds - category.id
+                        } else {
+                            selectedIds + category.id
                         }
                     }
-                },
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
-            ) { Text(s.save) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } }
-    )
+                }
+            }
+            AmountField(
+                digits = limitDigits,
+                onDigitsChange = { limitDigits = it },
+                label = s.challengeLimit
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(50))
+                    .background(p.lavender)
+                    .padding(5.dp)
+            ) {
+                ChallengePeriodToggle(
+                    label = s.weekly,
+                    selected = period == "weekly",
+                    modifier = Modifier.weight(1f)
+                ) { period = "weekly" }
+                ChallengePeriodToggle(
+                    label = s.monthly,
+                    selected = period == "monthly",
+                    modifier = Modifier.weight(1f)
+                ) { period = "monthly" }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(p.surfaceVariant)
+                    .border(1.dp, p.border, RoundedCornerShape(18.dp))
+                    .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = AppIcons.Repeat, contentDescription = null,
+                    tint = p.primary, modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    s.repeatChallenge, fontWeight = FontWeight.SemiBold,
+                    color = p.textPrimary, modifier = Modifier.weight(1f)
+                )
+                Switch(
+                    checked = repeat,
+                    onCheckedChange = { repeat = it },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = p.primary,
+                        uncheckedTrackColor = p.lavenderDeep,
+                        uncheckedBorderColor = Color.Transparent
+                    )
+                )
+            }
+            if (error != null) Text(error!!, color = p.danger, fontSize = 13.sp)
+        }
+        Spacer(Modifier.height(16.dp))
+        SheetActionButtons(
+            cancelLabel = s.cancel,
+            confirmLabel = s.save,
+            onCancel = onDismiss,
+            onConfirm = { save() }
+        )
+    }
 }
 
 @Composable

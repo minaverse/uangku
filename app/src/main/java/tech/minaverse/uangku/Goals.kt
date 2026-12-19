@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,19 +26,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,9 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 import kotlin.math.ceil
 
 // ---------------- local icons (not in AppIcons) ----------------
@@ -208,7 +199,7 @@ fun GoalsScreen(controller: Controller, onClose: () -> Unit) {
             item {
                 GradientButton(
                     text = s.addGoal,
-                    icon = AppIcons.Plus,
+                    icon = AppIcons.Plus, iconInCircle = true,
                     onClick = { showCreate = true }
                 )
             }
@@ -525,55 +516,58 @@ private fun GoalDetailScreen(controller: Controller, goal: Goal, onClose: () -> 
         )
     }
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = p.surface,
-            title = { Text(s.deleteGoal, fontWeight = FontWeight.Bold, color = p.textPrimary) },
-            text = { Text(s.deleteGoalConfirm, color = p.textSecondary) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        controller.store.deleteGoal(current.id)
-                        controller.reload()
-                        confirmDelete = false
-                        onClose()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = p.danger)
-                ) { Text(s.yesDelete) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text(s.cancel) }
-            }
-        )
+        AppBottomSheet(onDismiss = { confirmDelete = false }) {
+            SheetHeader(
+                icon = AppIcons.Trash,
+                title = s.deleteGoal,
+                subtitle = current.name,
+                iconTint = p.danger,
+                previewBackground = p.dangerSoft
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                s.deleteGoalConfirm, color = p.textSecondary,
+                fontSize = 14.sp, lineHeight = 20.sp
+            )
+            Spacer(Modifier.height(16.dp))
+            SheetActionButtons(
+                cancelLabel = s.cancel,
+                confirmLabel = s.yesDelete,
+                onCancel = { confirmDelete = false },
+                onConfirm = {
+                    controller.store.deleteGoal(current.id)
+                    controller.reload()
+                    confirmDelete = false
+                    onClose()
+                },
+                confirmDanger = true
+            )
+        }
     }
     pendingDeleteDeposit?.let { deposit ->
-        AlertDialog(
-            onDismissRequest = { pendingDeleteDeposit = null },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = p.surface,
-            title = { Text(s.delete, fontWeight = FontWeight.Bold, color = p.textPrimary) },
-            text = {
-                Text(
-                    formatRupiah(kotlin.math.abs(deposit.amount)) + " · " +
-                        (parseGoalDate(deposit.date)?.let { formatDate(it, s.locale) } ?: deposit.date),
-                    color = p.textSecondary
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        controller.store.deleteGoalDeposit(deposit.id)
-                        controller.reload()
-                        pendingDeleteDeposit = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = p.danger)
-                ) { Text(s.yesDelete) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteDeposit = null }) { Text(s.cancel) }
-            }
-        )
+        AppBottomSheet(onDismiss = { pendingDeleteDeposit = null }) {
+            SheetHeader(
+                icon = AppIcons.Trash,
+                title = s.delete,
+                subtitle = formatRupiah(kotlin.math.abs(deposit.amount)) + " · " +
+                    (parseGoalDate(deposit.date)?.let { formatDate(it, s.locale) }
+                        ?: deposit.date),
+                iconTint = p.danger,
+                previewBackground = p.dangerSoft
+            )
+            Spacer(Modifier.height(16.dp))
+            SheetActionButtons(
+                cancelLabel = s.cancel,
+                confirmLabel = s.yesDelete,
+                onCancel = { pendingDeleteDeposit = null },
+                onConfirm = {
+                    controller.store.deleteGoalDeposit(deposit.id)
+                    controller.reload()
+                    pendingDeleteDeposit = null
+                },
+                confirmDanger = true
+            )
+        }
     }
 }
 
@@ -625,7 +619,6 @@ private fun GoalDepositRow(snap: Snapshot, deposit: GoalDeposit, onDelete: () ->
 
 // ---------------- create / edit goal ----------------
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GoalFormDialog(controller: Controller, goal: Goal?, onDismiss: () -> Unit) {
     val p = LocalPalette.current
@@ -641,172 +634,167 @@ private fun GoalFormDialog(controller: Controller, goal: Goal?, onDismiss: () ->
     var error by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = p.surface,
-        title = {
-            Text(
-                if (goal == null) s.addGoal else s.editGoal,
-                fontWeight = FontWeight.Bold, color = p.textPrimary
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                AppTextField(name, { name = it }, s.goalName)
-                AmountField(
-                    digits = targetDigits,
-                    onDigitsChange = { targetDigits = it },
-                    label = s.targetAmount
+    fun save() {
+        val target = parseAmount(targetDigits) ?: 0L
+        when {
+            name.isBlank() -> error = s.goalNameEmpty
+            target <= 0L -> error = s.fillAmountFirst
+            else -> {
+                if (goal == null) {
+                    controller.store.addGoal(
+                        name.trim(), target, icon, colorIndex,
+                        deadline?.toString()
+                    )
+                } else {
+                    controller.store.updateGoal(
+                        goal.copy(
+                            name = name.trim(),
+                            target = target,
+                            icon = icon,
+                            colorIndex = colorIndex,
+                            deadline = deadline?.toString()
+                        )
+                    )
+                }
+                controller.reload()
+                onDismiss()
+            }
+        }
+    }
+
+    // Bottom sheet in the same style as the language / wallet sheets.
+    AppBottomSheet(onDismiss = onDismiss) {
+        SheetHeader(
+            title = if (goal == null) s.addGoal else s.editGoal,
+            subtitle = name.ifBlank { s.goalName } + " · " +
+                (parseAmount(targetDigits)?.takeIf { it > 0L }
+                    ?.let { formatRupiah(it) } ?: s.goalsSubtitle),
+            previewBackground = goalColor(colorIndex).copy(alpha = 0.18f)
+        ) {
+            val previewVector = emojiVectorIcon(icon)
+            if (previewVector != null) {
+                Icon(
+                    imageVector = previewVector, contentDescription = null,
+                    tint = goalColor(colorIndex), modifier = Modifier.size(26.dp)
                 )
-                IconPicker(selected = icon, choices = GoalIconChoices) { icon = it }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for ((index, color) in CategoryPalette.withIndex()) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(color)
-                                .then(
-                                    if (index == colorIndex) {
-                                        Modifier.border(2.dp, p.textPrimary, CircleShape)
-                                    } else Modifier
-                                )
-                                .clickable { colorIndex = index },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (index == colorIndex) {
-                                Icon(
-                                    imageVector = AppIcons.Check, contentDescription = null,
-                                    tint = Color.White, modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(p.inputBg)
-                        .border(1.dp, p.border, RoundedCornerShape(16.dp))
-                        .clickable { showDatePicker = true }
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = AppIcons.Calendar, contentDescription = null,
-                            tint = p.primary, modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            deadline?.let { formatDate(it, s.locale) } ?: s.deadlineOptional,
-                            color = if (deadline != null) p.textPrimary else p.textSecondary,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (deadline != null) {
-                            Icon(
-                                imageVector = AppIcons.Close, contentDescription = s.delete,
-                                tint = p.textMuted,
-                                modifier = Modifier.size(19.dp).clickable { deadline = null }
+            } else {
+                Text(icon, fontSize = 23.sp)
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            AppTextField(name, { name = it }, s.goalName)
+            AmountField(
+                digits = targetDigits,
+                onDigitsChange = { targetDigits = it },
+                label = s.targetAmount
+            )
+            IconPicker(selected = icon, choices = GoalIconChoices) { icon = it }
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                for ((index, color) in CategoryPalette.withIndex()) {
+                    Box(
+                        modifier = Modifier
+                            .requiredSize(34.dp)
+                            .clip(CircleShape)
+                            .background(color)
+                            .then(
+                                if (index == colorIndex) {
+                                    Modifier.border(2.dp, p.textPrimary, CircleShape)
+                                } else Modifier
                             )
-                        } else {
+                            .clickable { colorIndex = index },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (index == colorIndex) {
                             Icon(
-                                imageVector = AppIcons.ChevronRight, contentDescription = null,
-                                tint = p.textMuted, modifier = Modifier.size(20.dp)
+                                imageVector = AppIcons.Check, contentDescription = null,
+                                tint = Color.White, modifier = Modifier.size(17.dp)
                             )
-                        }
-                    }
-                }
-                if (error != null) Text(error!!, color = p.danger, fontSize = 13.sp)
-                if (goal != null) {
-                    if (!confirmDelete) {
-                        TextButton(onClick = { confirmDelete = true }) {
-                            Text(s.deleteGoal, color = p.danger)
-                        }
-                    } else {
-                        Text(s.deleteGoalConfirm, fontSize = 13.sp, color = p.textPrimary)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { confirmDelete = false }) {
-                                Text(s.cancel)
-                            }
-                            Button(
-                                onClick = {
-                                    controller.store.deleteGoal(goal.id)
-                                    controller.reload()
-                                    onDismiss()
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = p.danger)
-                            ) { Text(s.yesDelete) }
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val target = parseAmount(targetDigits) ?: 0L
-                    when {
-                        name.isBlank() -> error = s.goalNameEmpty
-                        target <= 0L -> error = s.fillAmountFirst
-                        else -> {
-                            if (goal == null) {
-                                controller.store.addGoal(
-                                    name.trim(), target, icon, colorIndex,
-                                    deadline?.toString()
-                                )
-                            } else {
-                                controller.store.updateGoal(
-                                    goal.copy(
-                                        name = name.trim(),
-                                        target = target,
-                                        icon = icon,
-                                        colorIndex = colorIndex,
-                                        deadline = deadline?.toString()
-                                    )
-                                )
-                            }
-                            controller.reload()
-                            onDismiss()
-                        }
-                    }
-                },
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
-            ) { Text(s.save) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } }
-    )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(p.surfaceVariant)
+                    .border(1.dp, p.border, RoundedCornerShape(18.dp))
+                    .clickable { showDatePicker = true }
+                    .padding(start = 16.dp, end = 12.dp, top = 15.dp, bottom = 15.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = AppIcons.Calendar, contentDescription = null,
+                    tint = p.primary, modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    deadline?.let { formatDate(it, s.locale) } ?: s.deadlineOptional,
+                    color = if (deadline != null) p.textPrimary else p.textSecondary,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                if (deadline != null) {
+                    Icon(
+                        imageVector = AppIcons.Close, contentDescription = s.delete,
+                        tint = p.textMuted,
+                        modifier = Modifier.size(19.dp).clickable { deadline = null }
+                    )
+                } else {
+                    Icon(
+                        imageVector = AppIcons.ChevronRight, contentDescription = null,
+                        tint = p.textMuted, modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            if (error != null) Text(error!!, color = p.danger, fontSize = 13.sp)
+        }
+        if (goal != null) {
+            SheetDeleteSection(
+                label = s.deleteGoal,
+                confirmText = s.deleteGoalConfirm,
+                cancelLabel = s.cancel,
+                confirmLabel = s.yesDelete,
+                confirming = confirmDelete,
+                onRequest = { confirmDelete = true },
+                onCancelConfirm = { confirmDelete = false },
+                onConfirm = {
+                    controller.store.deleteGoal(goal.id)
+                    controller.reload()
+                    onDismiss()
+                }
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        SheetActionButtons(
+            cancelLabel = s.cancel,
+            confirmLabel = s.save,
+            onCancel = onDismiss,
+            onConfirm = { save() }
+        )
+    }
 
     if (showDatePicker) {
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = (deadline ?: LocalDate.now().plusMonths(6))
-                .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        )
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { millis ->
-                        deadline = Instant.ofEpochMilli(millis)
-                            .atZone(ZoneOffset.UTC).toLocalDate()
-                    }
-                    showDatePicker = false
-                }) { Text(s.select) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text(s.cancel) }
+        DatePickerSheet(
+            title = s.pickDate,
+            initialDate = deadline,
+            fallbackDate = LocalDate.now().plusMonths(6),
+            clearLabel = s.noDeadline,
+            onDismiss = { showDatePicker = false },
+            onSelect = { picked ->
+                deadline = picked
+                showDatePicker = false
             }
-        ) {
-            DatePicker(state = state)
-        }
+        )
     }
 }
 
@@ -829,77 +817,81 @@ private fun GoalDepositDialog(
     var note by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = p.surface,
-        title = {
-            Text(
-                if (isDeposit) s.deposit else s.withdraw,
-                fontWeight = FontWeight.Bold, color = p.textPrimary
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                AmountField(
-                    digits = amountDigits,
-                    onDigitsChange = { amountDigits = it },
-                    label = s.depositAmount
+    fun save() {
+        val amount = parseAmount(amountDigits) ?: 0L
+        val chosenWallet = walletId
+        when {
+            amount <= 0L -> error = s.fillAmountFirst
+            chosenWallet == null -> error = s.chooseWalletFirst
+            !isDeposit && amount > saved -> error = s.withdrawExceedsSaved
+            else -> {
+                controller.store.addGoalDeposit(
+                    goal.id,
+                    chosenWallet,
+                    if (isDeposit) amount else -amount,
+                    LocalDate.now().toString(),
+                    note.trim()
                 )
-                if (!isDeposit) {
-                    Text(
-                        s.savedOf(formatRupiah(saved), formatRupiah(goal.target)),
-                        color = p.textSecondary, fontSize = 12.sp
-                    )
-                }
-                Text(
-                    s.chooseWallet, fontWeight = FontWeight.SemiBold,
-                    color = p.textPrimary, fontSize = 13.sp
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    for (wallet in snap.wallets) {
-                        ChoiceChip(
-                            label = wallet.name,
-                            selected = wallet.id == walletId,
-                            icon = emojiVectorIcon(wallet.icon) ?: AppIcons.Wallet
-                        ) { walletId = wallet.id }
-                    }
-                }
-                AppTextField(note, { note = it }, s.descriptionOptional)
-                if (error != null) Text(error!!, color = p.danger, fontSize = 13.sp)
+                controller.reload()
+                onDismiss()
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val amount = parseAmount(amountDigits) ?: 0L
-                    val chosenWallet = walletId
-                    when {
-                        amount <= 0L -> error = s.fillAmountFirst
-                        chosenWallet == null -> error = s.chooseWalletFirst
-                        !isDeposit && amount > saved -> error = s.withdrawExceedsSaved
-                        else -> {
-                            controller.store.addGoalDeposit(
-                                goal.id,
-                                chosenWallet,
-                                if (isDeposit) amount else -amount,
-                                LocalDate.now().toString(),
-                                note.trim()
-                            )
-                            controller.reload()
-                            onDismiss()
-                        }
-                    }
-                },
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isDeposit) PrimaryIndigo else p.danger
+        }
+    }
+
+    // Bottom sheet in the same style as the language / wallet sheets.
+    AppBottomSheet(onDismiss = onDismiss) {
+        SheetHeader(
+            icon = if (isDeposit) AppIcons.ArrowDownCircle else AppIcons.ArrowUpCircle,
+            title = if (isDeposit) s.deposit else s.withdraw,
+            subtitle = goal.name + " · " +
+                s.savedOf(formatRupiah(saved), formatRupiah(goal.target)),
+            iconTint = if (isDeposit) p.success else p.danger,
+            previewBackground = if (isDeposit) p.successSoft else p.dangerSoft
+        )
+        Spacer(Modifier.height(18.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            AmountField(
+                digits = amountDigits,
+                onDigitsChange = { amountDigits = it },
+                label = s.depositAmount
+            )
+            if (!isDeposit) {
+                Text(
+                    s.savedOf(formatRupiah(saved), formatRupiah(goal.target)),
+                    color = p.textSecondary, fontSize = 13.sp
                 )
-            ) { Text(if (isDeposit) s.deposit else s.withdraw) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } }
-    )
+            }
+            Text(
+                s.chooseWallet, fontWeight = FontWeight.ExtraBold,
+                color = p.textPrimary, fontSize = 15.sp
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                for (wallet in snap.wallets) {
+                    ChoiceChip(
+                        label = wallet.name,
+                        selected = wallet.id == walletId,
+                        icon = emojiVectorIcon(wallet.icon) ?: AppIcons.Wallet
+                    ) { walletId = wallet.id }
+                }
+            }
+            AppTextField(note, { note = it }, s.descriptionOptional)
+            if (error != null) Text(error!!, color = p.danger, fontSize = 13.sp)
+        }
+        Spacer(Modifier.height(16.dp))
+        SheetActionButtons(
+            cancelLabel = s.cancel,
+            confirmLabel = if (isDeposit) s.deposit else s.withdraw,
+            onCancel = onDismiss,
+            onConfirm = { save() },
+            confirmDanger = !isDeposit
+        )
+    }
 }

@@ -21,7 +21,7 @@ import java.util.Calendar
  *  - "reminder_enabled": "1"/"true" when on
  *  - "reminder_hour": 0..23 (default [DEFAULT_HOUR])
  *  - "reminder_minute": 0..59 (default [DEFAULT_MINUTE])
- *  - "language": "en" for English, anything else Indonesian
+ *  - "language": AppLanguage code ("id", "en", "ja", ...)
  */
 object ReminderScheduler {
 
@@ -119,16 +119,9 @@ object ReminderScheduler {
 class ReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
-        val english = readLanguageIsEnglish(context)
-        val title: String
-        val body: String
-        if (english) {
-            title = "Record today's transactions"
-            body = "Don't forget to record your income and expenses in UangKu."
-        } else {
-            title = "Catat transaksi hari ini"
-            body = "Jangan lupa catat pemasukan dan pengeluaranmu di UangKu."
-        }
+        val strings = stringsFor(readLanguage(context))
+        val title = strings.reminderNotifTitle
+        val body = strings.reminderNotifBody
 
         val notificationManager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
@@ -137,14 +130,10 @@ class ReminderReceiver : BroadcastReceiver() {
         // Channel (required on API 26+; minSdk is 34 so always created).
         val channel = NotificationChannel(
             ReminderScheduler.CHANNEL_ID,
-            if (english) "Daily reminder" else "Pengingat harian",
+            strings.reminderChannelName,
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = if (english) {
-                "Daily reminder to record transactions"
-            } else {
-                "Pengingat harian untuk mencatat transaksi"
-            }
+            description = strings.reminderChannelDesc
         }
         notificationManager.createNotificationChannel(channel)
 
@@ -167,7 +156,7 @@ class ReminderReceiver : BroadcastReceiver() {
         )
 
         val notification = Notification.Builder(context, ReminderScheduler.CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_stat_uangku)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(Notification.BigTextStyle().bigText(body))
@@ -178,12 +167,12 @@ class ReminderReceiver : BroadcastReceiver() {
         notificationManager.notify(ReminderScheduler.notificationId(), notification)
     }
 
-    private fun readLanguageIsEnglish(context: Context): Boolean {
+    private fun readLanguage(context: Context): AppLanguage {
         val store = Store(context.applicationContext)
         return try {
-            store.getMeta("language") == "en"
+            AppLanguage.fromCode(store.getMeta("language"))
         } catch (e: Exception) {
-            false
+            AppLanguage.ID
         } finally {
             store.close()
         }
@@ -196,6 +185,7 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action == Intent.ACTION_BOOT_COMPLETED) {
             ReminderScheduler.schedule(context)
+            BillReminderScheduler.schedule(context)
             UangKuWidgetProvider.updateAll(context)
         }
     }

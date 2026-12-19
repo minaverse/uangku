@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
@@ -12,7 +13,19 @@ import java.time.YearMonth
 
 enum class TxType { INCOME, EXPENSE, TRANSFER }
 
-data class Wallet(val id: Long, val name: String, val icon: String, val initialBalance: Long)
+data class Wallet(
+    val id: Long, val name: String, val icon: String, val initialBalance: Long,
+    val currency: String = "IDR",
+    // IDR-per-unit rate x1000 (manual entry or last online rate); 0 = unset.
+    val manualRateMilli: Long = 0L
+)
+
+/** Auto-detected transaction awaiting user review; never auto-saved. */
+data class PendingTx(
+    val id: Long, val type: TxType, val amount: Long, val description: String,
+    val source: String, val suggestedCategory: String, val date: LocalDate,
+    val createdAt: Long
+)
 
 data class Category(
     val id: Long,
@@ -46,6 +59,23 @@ data class RecurringRule(
     val description: String,
     val dayOfMonth: Int,
     val lastYm: String
+)
+
+/**
+ * Monthly bill reminder. Paying records a real expense transaction and
+ * stamps [lastPaidYm] ("yyyy-MM"); [snoozedUntil] is an ISO date before
+ * which no reminder notification is posted.
+ */
+data class Bill(
+    val id: Long,
+    val name: String,
+    val amount: Long,
+    val dueDay: Int, // 1..31, clamped to the month length when due
+    val walletId: Long,
+    val categoryId: Long?,
+    val lastPaidYm: String?,
+    val snoozedUntil: String?,
+    val createdAt: Long
 )
 
 /** categoryId == null means the total monthly budget. */
@@ -108,10 +138,15 @@ data class Snapshot(
     // The image itself lives in filesDir and is deliberately NOT part
     // of the JSON backup (keeps backups small, photo stays on-device).
     val balanceCardWallpaper: String? = null,
-    // Glass/transparent-gradient UI effects; default on.
-    val glassEffect: Boolean = true,
+    // Glass/transparent-gradient UI effects; default off on first
+    // install (Karina's call), user can enable it in Profile.
+    val glassEffect: Boolean = false,
     // Avatar choice: "initial", a preset id, or "photo:<timestamp>".
-    val avatar: String = AvatarPackage.INITIAL
+    val avatar: String = AvatarPackage.INITIAL,
+    val pendingTxs: List<PendingTx> = emptyList(),
+    val bills: List<Bill> = emptyList(),
+    val biometricEnabled: Boolean = false,
+    val autoDetectEnabled: Boolean = false
 ) {
     val reminderEnabled: Boolean get() = reminder.enabled
     val reminderHour: Int get() = reminder.hour
@@ -138,19 +173,39 @@ data class Snapshot(
         return balance
     }
 
-    val totalBalance: Long get() = wallets.sumOf { walletBalance(it.id) }
+    /** Total in IDR; foreign wallets convert via saved rate (unset = excluded). */
+    val totalBalance: Long get() = wallets.sumOf { w ->
+        val bal = walletBalance(w.id)
+        when {
+            w.currency == "IDR" -> bal
+            w.manualRateMilli > 0 -> bal * w.manualRateMilli / 1000L
+            else -> 0L
+        }
+    }
 
     fun category(id: Long?): Category? = categories.firstOrNull { it.id == id }
     fun wallet(id: Long): Wallet? = wallets.firstOrNull { it.id == id }
 }
 
-class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) {
+class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 5) {
+
+    // For the avatar photo file (filesDir), which backup/restore and
+    // wipe need to read/write/delete alongside the meta choice.
+    private val appContext: Context = context.applicationContext
+
+    init {
+        // Listener service and UI use separate Store instances on the same
+        // DB; WAL keeps a concurrent write from failing "database is
+        // locked" and silently dropping a detected transaction.
+        setWriteAheadLoggingEnabled(true)
+    }
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
         db.execSQL(
             "CREATE TABLE wallets (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, " +
-                "icon TEXT NOT NULL, initial_balance INTEGER NOT NULL DEFAULT 0)"
+                "icon TEXT NOT NULL, initial_balance INTEGER NOT NULL DEFAULT 0, " +
+                "currency TEXT NOT NULL DEFAULT 'IDR', manual_rate_milli INTEGER NOT NULL DEFAULT 0)"
         )
         db.execSQL(
             "CREATE TABLE categories (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, " +
@@ -178,6 +233,8 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
                 "last_ym TEXT NOT NULL)"
         )
         createV2Tables(db)
+        createV4Tables(db)
+        createV5Tables(db)
         createIndexes(db)
         seedCategories(db)
     }
@@ -186,11 +243,51 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
         // v2 adds goals / goal deposits / challenges; existing data is untouched.
         if (oldVersion < 2) createV2Tables(db)
         if (oldVersion < 3) createIndexes(db)
+        if (oldVersion < 4) {
+            // v4: per-wallet currency + manual rate, pending review queue.
+            addColumnIfMissing(db, "wallets", "currency", "TEXT NOT NULL DEFAULT 'IDR'")
+            addColumnIfMissing(db, "wallets", "manual_rate_milli", "INTEGER NOT NULL DEFAULT 0")
+            createV4Tables(db)
+        }
+        if (oldVersion < 5) {
+            // v5: monthly bill reminders; existing data is untouched.
+            createV5Tables(db)
+        }
     }
 
+    /** Downgrade guard: keep data, never wipe on older app version. */
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // v3 only adds indexes over v2; schema is backward compatible.
-        // No-op instead of the default throw so a downgrade keeps data.
+        // Intentionally no-op: newer tables/columns are ignored by old code.
+    }
+
+    private fun addColumnIfMissing(db: SQLiteDatabase, table: String, column: String, def: String) {
+        val exists = db.rawQuery("PRAGMA table_info($table)", null).use { c ->
+            var found = false
+            while (c.moveToNext()) if (c.getString(1) == column) found = true
+            found
+        }
+        if (!exists) db.execSQL("ALTER TABLE $table ADD COLUMN $column $def")
+    }
+
+    private fun createV4Tables(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS pending_transactions (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL, " +
+                "amount INTEGER NOT NULL, description TEXT NOT NULL DEFAULT '', " +
+                "source TEXT NOT NULL DEFAULT '', suggested_category TEXT NOT NULL DEFAULT '', " +
+                "date TEXT NOT NULL, created_at INTEGER NOT NULL, dedupe_key TEXT UNIQUE)"
+        )
+    }
+
+    private fun createV5Tables(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS bills (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, " +
+                "amount INTEGER NOT NULL, due_day INTEGER NOT NULL, " +
+                "wallet_id INTEGER NOT NULL, category_id INTEGER, " +
+                "last_paid_ym TEXT, snoozed_until TEXT, " +
+                "created_at INTEGER NOT NULL DEFAULT 0)"
+        )
     }
 
     private fun createV2Tables(db: SQLiteDatabase) {
@@ -276,7 +373,11 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
                         id = c.getLong(c.getColumnIndexOrThrow("id")),
                         name = c.getString(c.getColumnIndexOrThrow("name")),
                         icon = c.getString(c.getColumnIndexOrThrow("icon")),
-                        initialBalance = c.getLong(c.getColumnIndexOrThrow("initial_balance"))
+                        initialBalance = c.getLong(c.getColumnIndexOrThrow("initial_balance")),
+                        currency = c.getColumnIndex("currency").takeIf { it >= 0 }
+                            ?.let { c.getString(it) } ?: "IDR",
+                        manualRateMilli = c.getColumnIndex("manual_rate_milli").takeIf { it >= 0 }
+                            ?.let { c.getLong(it) } ?: 0L
                     )
                 )
             }
@@ -401,6 +502,51 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
                 )
             }
         }
+        val pendingTxs = mutableListOf<PendingTx>()
+        runCatching {
+            db.query("pending_transactions", null, null, null, null, null, "created_at DESC").use { c ->
+                while (c.moveToNext()) {
+                    pendingTxs.add(
+                        PendingTx(
+                            id = c.getLong(c.getColumnIndexOrThrow("id")),
+                            type = TxType.valueOf(c.getString(c.getColumnIndexOrThrow("type"))),
+                            amount = c.getLong(c.getColumnIndexOrThrow("amount")),
+                            description = c.getString(c.getColumnIndexOrThrow("description")),
+                            source = c.getString(c.getColumnIndexOrThrow("source")),
+                            suggestedCategory = c.getString(c.getColumnIndexOrThrow("suggested_category")),
+                            date = LocalDate.parse(c.getString(c.getColumnIndexOrThrow("date"))),
+                            createdAt = c.getLong(c.getColumnIndexOrThrow("created_at"))
+                        )
+                    )
+                }
+            }
+        }
+        val bills = mutableListOf<Bill>()
+        runCatching {
+            db.query("bills", null, null, null, null, null, "due_day ASC, id ASC").use { c ->
+                while (c.moveToNext()) {
+                    val categoryIdx = c.getColumnIndexOrThrow("category_id")
+                    val paidIdx = c.getColumnIndexOrThrow("last_paid_ym")
+                    val snoozeIdx = c.getColumnIndexOrThrow("snoozed_until")
+                    bills.add(
+                        Bill(
+                            id = c.getLong(c.getColumnIndexOrThrow("id")),
+                            name = c.getString(c.getColumnIndexOrThrow("name")),
+                            amount = c.getLong(c.getColumnIndexOrThrow("amount")),
+                            dueDay = c.getInt(c.getColumnIndexOrThrow("due_day")),
+                            walletId = c.getLong(c.getColumnIndexOrThrow("wallet_id")),
+                            categoryId = if (c.isNull(categoryIdx)) null
+                                else c.getLong(categoryIdx),
+                            lastPaidYm = if (c.isNull(paidIdx)) null
+                                else c.getString(paidIdx),
+                            snoozedUntil = if (c.isNull(snoozeIdx)) null
+                                else c.getString(snoozeIdx),
+                            createdAt = c.getLong(c.getColumnIndexOrThrow("created_at"))
+                        )
+                    )
+                }
+            }
+        }
         return Snapshot(
             userName = getMeta("user_name") ?: "",
             onboarded = getMeta("onboarded") == "1",
@@ -411,7 +557,7 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
             transactions = transactions,
             budgets = budgets,
             recurringRules = recurringRules,
-            language = if (getMeta("language") == "en") AppLanguage.EN else AppLanguage.ID,
+            language = AppLanguage.fromCode(getMeta("language")),
             themeMode = when (getMeta("theme")) {
                 "light" -> ThemeMode.LIGHT
                 "dark" -> ThemeMode.DARK
@@ -427,28 +573,82 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
             ),
             balanceCardTheme = BalanceCardTheme.fromMeta(getMeta("balance_card_theme")),
             balanceCardWallpaper = getMeta("balance_card_wallpaper"),
-            glassEffect = getMeta("glass_effect") != "0",
-            avatar = getMeta("avatar")?.takeIf { AvatarPackage.isValid(it) } ?: AvatarPackage.INITIAL
+            glassEffect = getMeta("glass_effect") == "1",
+            avatar = getMeta("avatar")?.takeIf { AvatarPackage.isValid(it) } ?: AvatarPackage.INITIAL,
+            pendingTxs = pendingTxs,
+            bills = bills,
+            biometricEnabled = getMeta("biometric_enabled") == "1",
+            autoDetectEnabled = getMeta("auto_detect_enabled") == "1"
         )
     }
 
     // ---------- wallets ----------
-    fun addWallet(name: String, icon: String, initialBalance: Long): Long {
+    fun addWallet(
+        name: String, icon: String, initialBalance: Long,
+        currency: String = "IDR", manualRateMilli: Long = 0L
+    ): Long {
         val values = ContentValues().apply {
             put("name", name)
             put("icon", icon)
             put("initial_balance", initialBalance)
+            put("currency", currency.uppercase().take(3).ifBlank { "IDR" })
+            put("manual_rate_milli", manualRateMilli.coerceAtLeast(0L))
         }
         return writableDatabase.insert("wallets", null, values)
     }
 
-    fun updateWallet(id: Long, name: String, icon: String, initialBalance: Long) {
+    fun updateWallet(
+        id: Long, name: String, icon: String, initialBalance: Long,
+        currency: String = "IDR", manualRateMilli: Long = 0L
+    ) {
         val values = ContentValues().apply {
             put("name", name)
             put("icon", icon)
             put("initial_balance", initialBalance)
+            put("currency", currency.uppercase().take(3).ifBlank { "IDR" })
+            put("manual_rate_milli", manualRateMilli.coerceAtLeast(0L))
         }
         writableDatabase.update("wallets", values, "id=?", arrayOf(id.toString()))
+    }
+
+    // ---------- pending review queue (auto-detect) ----------
+    /** Insert detected tx for review; dedupe_key makes re-posts idempotent. */
+    fun addPendingTx(
+        type: TxType, amount: Long, description: String, source: String,
+        suggestedCategory: String, date: LocalDate, dedupeKey: String
+    ): Long {
+        if (amount <= 0L) return -1L
+        val values = ContentValues().apply {
+            put("type", type.name)
+            put("amount", amount)
+            put("description", description.take(200))
+            put("source", source.take(80))
+            put("suggested_category", suggestedCategory.take(60))
+            put("date", date.toString())
+            put("created_at", System.currentTimeMillis())
+            put("dedupe_key", dedupeKey.take(200))
+        }
+        return writableDatabase.insertWithOnConflict(
+            "pending_transactions", null, values, SQLiteDatabase.CONFLICT_IGNORE
+        )
+    }
+
+    fun deletePendingTx(id: Long) {
+        writableDatabase.delete("pending_transactions", "id=?", arrayOf(id.toString()))
+    }
+
+    /** Approve a pending tx into a real transaction on [walletId]. */
+    fun approvePendingTx(pending: PendingTx, walletId: Long, categoryId: Long?) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            insertTx(db, pending.type, pending.amount, categoryId, walletId, null,
+                pending.description, pending.date)
+            db.delete("pending_transactions", "id=?", arrayOf(pending.id.toString()))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     /** Returns false if the wallet still has transactions or goal deposits. */
@@ -465,6 +665,7 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
         ).use { it.moveToFirst() }
         if (inGoal) return false
         db.delete("recurring_rules", "wallet_id=?", arrayOf(id.toString()))
+        runCatching { db.delete("bills", "wallet_id=?", arrayOf(id.toString())) }
         db.delete("wallets", "id=?", arrayOf(id.toString()))
         return true
     }
@@ -488,16 +689,10 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
         try {
             var ruleId: Long? = null
             if (recurringMonthly && type != TxType.TRANSFER) {
-                val ruleValues = ContentValues().apply {
-                    put("type", type.name)
-                    put("amount", amount)
-                    if (categoryId == null) putNull("category_id") else put("category_id", categoryId)
-                    put("wallet_id", walletId)
-                    put("description", description)
-                    put("day_of_month", date.dayOfMonth)
-                    put("last_ym", YearMonth.from(date).toString())
-                }
-                ruleId = db.insert("recurring_rules", null, ruleValues)
+                ruleId = insertRecurringRule(
+                    db, type, amount, categoryId, walletId, description,
+                    dayOfMonth = date.dayOfMonth, lastYm = YearMonth.from(date)
+                )
             }
             insertTx(db, type, amount, categoryId, walletId, toWalletId, description, date,
                 ruleId, if (ruleId != null) YearMonth.from(date).toString() else null)
@@ -601,6 +796,56 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
         }
     }
 
+    private fun insertRecurringRule(
+        db: SQLiteDatabase, type: TxType, amount: Long, categoryId: Long?,
+        walletId: Long, description: String, dayOfMonth: Int, lastYm: YearMonth
+    ): Long {
+        val ruleValues = ContentValues().apply {
+            put("type", type.name)
+            put("amount", amount)
+            if (categoryId == null) putNull("category_id") else put("category_id", categoryId)
+            put("wallet_id", walletId)
+            put("description", description)
+            put("day_of_month", dayOfMonth.coerceIn(1, 31))
+            put("last_ym", lastYm.toString())
+        }
+        return db.insert("recurring_rules", null, ruleValues)
+    }
+
+    /**
+     * Create a recurring rule from the Recurring Transactions page, with
+     * exactly the same first-run semantics as ticking "repeats every
+     * month" in the transaction form: this month's occurrence is recorded
+     * right away on the chosen day (clamped to the month length, so a
+     * rule for the 31st still fires on Feb 28/29 while keeping day 31),
+     * tagged with the rule and this year-month, and last_ym is this
+     * month so generateRecurring only starts posting next month. That
+     * way the current month is never posted twice.
+     */
+    fun addRecurringRule(
+        type: TxType, amount: Long, categoryId: Long?, walletId: Long,
+        description: String, dayOfMonth: Int, today: LocalDate = LocalDate.now()
+    ) {
+        require(type != TxType.TRANSFER) { "Transaksi berulang tidak bisa berupa pindah saldo" }
+        require(amount > 0L) { "Jumlah harus lebih dari 0" }
+        val day = dayOfMonth.coerceIn(1, 31)
+        val ym = YearMonth.from(today)
+        val occurrence = ym.atDay(minOf(day, ym.lengthOfMonth()))
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val ruleId = insertRecurringRule(
+                db, type, amount, categoryId, walletId, description,
+                dayOfMonth = day, lastYm = ym
+            )
+            insertTx(db, type, amount, categoryId, walletId, null,
+                description, occurrence, ruleId, ym.toString())
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     /** Edit a recurring rule. Already-generated transactions are untouched. */
     fun updateRecurringRule(
         id: Long, type: TxType, amount: Long, categoryId: Long?, walletId: Long,
@@ -637,6 +882,79 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
         } finally {
             db.endTransaction()
         }
+    }
+
+    // ---------- bills ----------
+    private fun checkBill(name: String, amount: Long, dueDay: Int) {
+        require(name.isNotBlank()) { "Nama tagihan tidak boleh kosong" }
+        require(amount > 0L) { "Jumlah tagihan harus lebih dari 0" }
+        require(dueDay in 1..31) { "Tanggal jatuh tempo harus 1-31" }
+    }
+
+    fun addBill(
+        name: String, amount: Long, dueDay: Int, walletId: Long, categoryId: Long?
+    ): Long {
+        checkBill(name, amount, dueDay)
+        val values = ContentValues().apply {
+            put("name", name.trim().take(100))
+            put("amount", amount)
+            put("due_day", dueDay)
+            put("wallet_id", walletId)
+            if (categoryId == null) putNull("category_id") else put("category_id", categoryId)
+            putNull("last_paid_ym")
+            putNull("snoozed_until")
+            put("created_at", System.currentTimeMillis())
+        }
+        return writableDatabase.insert("bills", null, values)
+    }
+
+    fun updateBill(
+        id: Long, name: String, amount: Long, dueDay: Int,
+        walletId: Long, categoryId: Long?
+    ) {
+        checkBill(name, amount, dueDay)
+        val values = ContentValues().apply {
+            put("name", name.trim().take(100))
+            put("amount", amount)
+            put("due_day", dueDay)
+            put("wallet_id", walletId)
+            if (categoryId == null) putNull("category_id") else put("category_id", categoryId)
+        }
+        writableDatabase.update("bills", values, "id=?", arrayOf(id.toString()))
+    }
+
+    fun deleteBill(id: Long) {
+        writableDatabase.delete("bills", "id=?", arrayOf(id.toString()))
+    }
+
+    /**
+     * Pay a bill: record the expense transaction and stamp the bill as
+     * paid for [date]'s month, atomically. [amount] may differ from the
+     * bill's nominal (edited in the pay dialog); the bill itself keeps
+     * its nominal for next month.
+     */
+    fun payBill(bill: Bill, amount: Long, date: LocalDate = LocalDate.now()) {
+        require(amount > 0L) { "Jumlah tagihan harus lebih dari 0" }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            insertTx(db, TxType.EXPENSE, amount, bill.categoryId, bill.walletId,
+                null, bill.name, date)
+            val values = ContentValues().apply {
+                put("last_paid_ym", YearMonth.from(date).toString())
+                putNull("snoozed_until")
+            }
+            db.update("bills", values, "id=?", arrayOf(bill.id.toString()))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** Snooze reminders until [until] (exclusive): no notification before it. */
+    fun snoozeBill(id: Long, until: LocalDate) {
+        val values = ContentValues().apply { put("snoozed_until", until.toString()) }
+        writableDatabase.update("bills", values, "id=?", arrayOf(id.toString()))
     }
 
     // ---------- budgets ----------
@@ -769,7 +1087,7 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
         root.put("version", 3)
         root.put("userName", snap.userName)
         root.put("hideBalanceDefault", snap.hideBalanceDefault)
-        root.put("language", if (snap.language == AppLanguage.EN) "en" else "id")
+        root.put("language", snap.language.code)
         root.put(
             "theme", when (snap.themeMode) {
                 ThemeMode.LIGHT -> "light"
@@ -781,6 +1099,7 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
             for (w in snap.wallets) put(JSONObject().apply {
                 put("id", w.id); put("name", w.name); put("icon", w.icon)
                 put("initialBalance", w.initialBalance)
+                put("currency", w.currency); put("manualRateMilli", w.manualRateMilli)
             })
         })
         root.put("categories", JSONArray().apply {
@@ -838,12 +1157,69 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
                 put("startDate", ch.startDate); put("repeat", ch.repeat)
             })
         })
+        root.put("bills", JSONArray().apply {
+            for (b in snap.bills) put(JSONObject().apply {
+                put("id", b.id); put("name", b.name); put("amount", b.amount)
+                put("dueDay", b.dueDay); put("walletId", b.walletId)
+                if (b.categoryId != null) put("categoryId", b.categoryId)
+                if (b.lastPaidYm != null) put("lastPaidYm", b.lastPaidYm)
+                if (b.snoozedUntil != null) put("snoozedUntil", b.snoozedUntil)
+                put("createdAt", b.createdAt)
+            })
+        })
         root.put("reminderEnabled", snap.reminderEnabled)
         root.put("reminderHour", snap.reminderHour)
         root.put("reminderMinute", snap.reminderMinute)
         root.put("balanceCardTheme", snap.balanceCardTheme.metaValue)
         root.put("glassEffect", snap.glassEffect)
         root.put("avatar", snap.avatar)
+        // Custom avatar photo lives in filesDir, outside the DB; embed
+        // it (512px JPEG, tens of KB) so a restore after reinstall or
+        // on another package brings the photo back instead of silently
+        // falling back to the initial letter.
+        if (AvatarPackage.isPhoto(snap.avatar)) {
+            runCatching {
+                val file = AvatarPackage.photoFile(appContext)
+                if (file.isFile && file.length() in 1..2_000_000L) {
+                    root.put(
+                        "avatarPhoto",
+                        Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
+                    )
+                }
+            }
+        }
+        // Custom card wallpaper: same filesDir-outside-DB pattern as
+        // the avatar photo, so embed it too or a restore loses it.
+        // Always write the timestamp key (null = no wallpaper) so
+        // import can tell "removed" apart from an old backup that
+        // predates this field.
+        root.put(
+            "balanceCardWallpaper",
+            snap.balanceCardWallpaper ?: JSONObject.NULL
+        )
+        if (snap.balanceCardWallpaper != null) {
+            runCatching {
+                val file = CardWallpaper.file(appContext)
+                if (file.isFile && file.length() in 1..3_000_000L) {
+                    root.put(
+                        "cardWallpaper",
+                        Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
+                    )
+                }
+            }
+        }
+        // Last online exchange rates (meta), so a restore keeps Total
+        // Assets converted without needing to fetch again.
+        val onlineRates = JSONObject()
+        SupportedCurrencies.filter { it != "IDR" }.forEach { code ->
+            storedOnlineRateMilli(this, code)?.let { onlineRates.put(code, it) }
+        }
+        if (onlineRates.length() > 0) {
+            root.put("onlineRates", onlineRates)
+            getMeta(META_RATES_UPDATED_AT)?.toLongOrNull()
+                ?.let { root.put("onlineRatesUpdatedAt", it) }
+            getMeta(META_RATES_SOURCE)?.let { root.put("onlineRatesSource", it) }
+        }
         return root.toString(2)
     }
 
@@ -965,7 +1341,7 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
         val userName = optString(root, "userName", "backup", "", 100)
         val hideBalanceDefault = optBool(root, "hideBalanceDefault", "backup")
         val language = optString(root, "language", "backup", "id", 8)
-        if (language !in listOf("id", "en")) invalid("bahasa backup tidak dikenal")
+        if (AppLanguage.entries.none { it.code == language }) invalid("bahasa backup tidak dikenal")
         val theme = optString(root, "theme", "backup", "system", 8)
         if (theme !in listOf("light", "dark", "system")) invalid("tema backup tidak dikenal")
         val reminderEnabled = optBool(root, "reminderEnabled", "backup")
@@ -980,11 +1356,71 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
         if (BalanceCardTheme.entries.none { it.metaValue == balanceCardTheme }) {
             invalid("tema kartu saldo backup tidak dikenal")
         }
-        // Absent in older backups -> glass effect on (the default).
-        val glassEffect = optBool(root, "glassEffect", "backup", default = true)
+        // Absent in older backups -> glass effect off (the default).
+        val glassEffect = optBool(root, "glassEffect", "backup", default = false)
         // Absent in older backups -> initial-letter avatar.
         val avatar = optString(root, "avatar", "backup", AvatarPackage.INITIAL, 32)
         if (!AvatarPackage.isValid(avatar)) invalid("avatar backup tidak dikenal")
+        // Custom avatar photo (base64 JPEG), absent in older backups.
+        // Validated here, written to filesDir only after the DB
+        // transaction commits, so a failed restore touches nothing.
+        val avatarPhotoBytes: ByteArray? =
+            optStringOrNull(root, "avatarPhoto", "backup", 3_000_000)?.let { encoded ->
+                val bytes = runCatching {
+                    Base64.decode(encoded, Base64.NO_WRAP)
+                }.getOrNull() ?: invalid("foto avatar backup rusak")
+                if (bytes.size !in 3..2_000_000 ||
+                    bytes[0] != 0xFF.toByte() || bytes[1] != 0xD8.toByte()
+                ) invalid("foto avatar backup tidak valid")
+                bytes
+            }
+        // Custom card wallpaper (base64 JPEG + meta timestamp).
+        // Key absent = old backup, keep current wallpaper untouched;
+        // explicit null = wallpaper removed, clear it on restore.
+        val wallpaperKeyPresent = root.has("balanceCardWallpaper")
+        val wallpaperTimestamp: String? =
+            if (wallpaperKeyPresent &&
+                root.opt("balanceCardWallpaper") != JSONObject.NULL
+            ) {
+                val ts = optStringOrNull(root, "balanceCardWallpaper", "backup", 20)
+                    ?: invalid("wallpaper backup tidak valid")
+                if (ts.isEmpty() || ts.any { !it.isDigit() }) {
+                    invalid("wallpaper backup tidak valid")
+                }
+                ts
+            } else null
+        val cardWallpaperBytes: ByteArray? =
+            optStringOrNull(root, "cardWallpaper", "backup", 4_500_000)?.let { encoded ->
+                val bytes = runCatching {
+                    Base64.decode(encoded, Base64.NO_WRAP)
+                }.getOrNull() ?: invalid("wallpaper kartu backup rusak")
+                if (bytes.size !in 3..3_000_000 ||
+                    bytes[0] != 0xFF.toByte() || bytes[1] != 0xD8.toByte()
+                ) invalid("wallpaper kartu backup tidak valid")
+                bytes
+            }
+        // Last online exchange rates; absent in older backups -> none.
+        val onlineRates = mutableMapOf<String, Long>()
+        val onlineRatesJson = root.opt("onlineRates")
+        if (onlineRatesJson != null && onlineRatesJson != JSONObject.NULL) {
+            val obj = onlineRatesJson as? JSONObject
+                ?: invalid("bagian \"onlineRates\" bukan objek")
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val code = keys.next().uppercase()
+                if (code !in SupportedCurrencies || code == "IDR") {
+                    invalid("mata uang kurs backup tidak dikenal")
+                }
+                val milli = optLong(obj, code, "kurs") ?: invalid("kurs $code kosong")
+                if (milli !in 1L..1_000_000_000_000L) invalid("kurs $code tidak masuk akal")
+                onlineRates[code] = milli
+            }
+        }
+        val onlineRatesUpdatedAt = optLong(root, "onlineRatesUpdatedAt", "backup")
+        if (onlineRatesUpdatedAt != null &&
+            (onlineRatesUpdatedAt < 0L || onlineRatesUpdatedAt > 4_102_444_800_000L)
+        ) invalid("waktu kurs backup tidak valid")
+        val onlineRatesSource = optStringOrNull(root, "onlineRatesSource", "backup", 40)
 
         // ---- wallets ----
         val walletsJson = reqArray(root, "wallets")
@@ -1001,7 +1437,15 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
             if (initial < -999_999_999_999_999L || initial > 999_999_999_999_999L) {
                 invalid("saldo awal dompet tidak masuk akal")
             }
-            wallets.add(Wallet(id, name, optString(w, "icon", "dompet", "👛", 16), initial))
+            wallets.add(
+                Wallet(
+                    id, name, optString(w, "icon", "dompet", "👛", 16), initial,
+                    currency = optString(w, "currency", "dompet", "IDR", 3).uppercase()
+                        .filter { it.isLetter() }.take(3).ifBlank { "IDR" },
+                    manualRateMilli = (optLong(w, "manualRateMilli", "dompet") ?: 0L)
+                        .coerceIn(0L, 999_999_999_999L)
+                )
+            )
         }
 
         // ---- categories ----
@@ -1251,7 +1695,54 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
             )
         }
 
+        // ---- bills (absent in older backups) ----
+        val billsJson = optArray(root, "bills")
+        if (billsJson.length() > 1000) invalid("terlalu banyak tagihan")
+        val bills = mutableListOf<Bill>()
+        val billIds = mutableSetOf<Long>()
+        for (i in 0 until billsJson.length()) {
+            val b = reqObject(billsJson, i, "tagihan")
+            val id = reqLong(b, "id", "tagihan")
+            if (id <= 0L || !billIds.add(id)) invalid("id tagihan duplikat/tidak valid")
+            val name = reqString(b, "name", "tagihan", 100)
+            if (name.isBlank()) invalid("nama tagihan kosong")
+            val amount = reqLong(b, "amount", "tagihan")
+            checkAmount(amount, "tagihan")
+            val dueDay = reqLong(b, "dueDay", "tagihan")
+            if (dueDay < 1L || dueDay > 31L) invalid("tanggal jatuh tempo tagihan harus 1-31")
+            val walletId = reqLong(b, "walletId", "tagihan")
+            if (walletId !in walletIds) invalid("tagihan merujuk dompet yang tidak ada")
+            val categoryId = optLong(b, "categoryId", "tagihan")
+            if (categoryId != null) {
+                val category = categoryById[categoryId]
+                    ?: invalid("tagihan merujuk kategori yang tidak ada")
+                if (category.type != TxType.EXPENSE) {
+                    invalid("kategori tagihan harus kategori pengeluaran")
+                }
+            }
+            val lastPaidYm = optStringOrNull(b, "lastPaidYm", "tagihan", 10)
+            if (lastPaidYm != null) {
+                val parsed = try {
+                    YearMonth.parse(lastPaidYm)
+                } catch (_: Exception) {
+                    invalid("bulan terakhir tagihan dibayar tidak valid")
+                }
+                if (parsed.year < 2000 || parsed.year > 2100) {
+                    invalid("bulan terakhir tagihan dibayar tidak masuk akal")
+                }
+            }
+            val snoozedUntil = optStringOrNull(b, "snoozedUntil", "tagihan", 12)
+            if (snoozedUntil != null) parseDate(snoozedUntil, "tagihan")
+            val createdAt = optLong(b, "createdAt", "tagihan") ?: 0L
+            if (createdAt < 0L) invalid("waktu tagihan tidak valid")
+            bills.add(
+                Bill(id, name, amount, dueDay.toInt(), walletId, categoryId,
+                    lastPaidYm, snoozedUntil, createdAt)
+            )
+        }
+
         // ---- everything validated: replace atomically in one transaction ----
+        var importCommitted = false
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -1261,6 +1752,7 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
             db.delete("goal_deposits", null, null)
             db.delete("goals", null, null)
             db.delete("challenges", null, null)
+            runCatching { db.delete("bills", null, null) }
             db.delete("wallets", null, null)
             db.delete("categories", null, null)
 
@@ -1268,6 +1760,7 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
                 val rowId = db.insert("wallets", null, ContentValues().apply {
                     put("id", w.id); put("name", w.name); put("icon", w.icon)
                     put("initial_balance", w.initialBalance)
+                    put("currency", w.currency); put("manual_rate_milli", w.manualRateMilli)
                 })
                 if (rowId == -1L) invalid("gagal menulis dompet")
             }
@@ -1341,6 +1834,20 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
                 })
                 if (rowId == -1L) invalid("gagal menulis tantangan")
             }
+            for (b in bills) {
+                val rowId = db.insert("bills", null, ContentValues().apply {
+                    put("id", b.id); put("name", b.name); put("amount", b.amount)
+                    put("due_day", b.dueDay); put("wallet_id", b.walletId)
+                    if (b.categoryId == null) putNull("category_id")
+                    else put("category_id", b.categoryId)
+                    if (b.lastPaidYm == null) putNull("last_paid_ym")
+                    else put("last_paid_ym", b.lastPaidYm)
+                    if (b.snoozedUntil == null) putNull("snoozed_until")
+                    else put("snoozed_until", b.snoozedUntil)
+                    put("created_at", b.createdAt)
+                })
+                if (rowId == -1L) invalid("gagal menulis tagihan")
+            }
             // meta inside the same transaction so a failure rolls back everything
             fun putMeta(key: String, value: String) {
                 db.insertWithOnConflict("meta", null, ContentValues().apply {
@@ -1358,9 +1865,62 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
             putMeta("balance_card_theme", balanceCardTheme)
             putMeta("glass_effect", if (glassEffect) "1" else "0")
             putMeta("avatar", avatar)
+            if (wallpaperKeyPresent) {
+                if (wallpaperTimestamp != null) {
+                    putMeta("balance_card_wallpaper", wallpaperTimestamp)
+                } else {
+                    db.delete(
+                        "meta", "key = ?",
+                        arrayOf("balance_card_wallpaper")
+                    )
+                }
+            }
+            // Replace (not merge) stored online rates with the backup's.
+            db.delete(
+                "meta",
+                "key LIKE 'online_rate_%_milli' OR key IN (?, ?)",
+                arrayOf(META_RATES_UPDATED_AT, META_RATES_SOURCE)
+            )
+            onlineRates.forEach { (code, milli) ->
+                putMeta("online_rate_${code}_milli", milli.toString())
+            }
+            if (onlineRates.isNotEmpty()) {
+                onlineRatesUpdatedAt?.let { putMeta(META_RATES_UPDATED_AT, it.toString()) }
+                onlineRatesSource?.let { putMeta(META_RATES_SOURCE, it) }
+            }
             db.setTransactionSuccessful()
+            importCommitted = true
         } finally {
             db.endTransaction()
+        }
+        if (importCommitted) {
+            // Sync the avatar photo file with the restored choice:
+            // write the backup's photo, or remove a stale one so a
+            // later photo restore without data cannot resurrect it.
+            runCatching {
+                val file = AvatarPackage.photoFile(appContext)
+                if (AvatarPackage.isPhoto(avatar) && avatarPhotoBytes != null) {
+                    file.writeBytes(avatarPhotoBytes)
+                } else if (!AvatarPackage.isPhoto(avatar) && file.exists()) {
+                    // Restored choice is a preset/initial: drop the
+                    // stale photo. (Photo choice without embedded
+                    // data = old backup; keep any existing file.)
+                    file.delete()
+                }
+            }
+            // Same sync for the card wallpaper file.
+            runCatching {
+                val file = CardWallpaper.file(appContext)
+                if (cardWallpaperBytes != null) {
+                    file.writeBytes(cardWallpaperBytes)
+                } else if (wallpaperKeyPresent && wallpaperTimestamp == null &&
+                    file.exists()
+                ) {
+                    file.delete()
+                }
+                // Timestamp without embedded data (old backup or
+                // missing file at export): keep any existing file.
+            }
         }
     }
 
@@ -1374,6 +1934,7 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
             db.delete("goal_deposits", null, null)
             db.delete("goals", null, null)
             db.delete("challenges", null, null)
+            runCatching { db.delete("bills", null, null) }
             db.delete("wallets", null, null)
             db.delete("categories", null, null)
             db.delete("meta", null, null)
@@ -1382,6 +1943,9 @@ class Store(context: Context) : SQLiteOpenHelper(context, "uangku.db", null, 3) 
         } finally {
             db.endTransaction()
         }
+        // Meta is gone; custom avatar/wallpaper files must go too.
+        runCatching { AvatarPackage.photoFile(appContext).delete() }
+        runCatching { CardWallpaper.file(appContext).delete() }
     }
 }
 

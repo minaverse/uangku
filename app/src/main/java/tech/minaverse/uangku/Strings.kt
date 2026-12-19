@@ -131,6 +131,7 @@ class AppStrings {
     lateinit var searchCategory: String
     lateinit var noMatchingCategory: String
     lateinit var newCategoryPlus: String
+    lateinit var newCategoryShort: String
     lateinit var recurringMonthly: String
     lateinit var recurringMonthlyHint: String
     lateinit var newIncomeCategory: String
@@ -166,6 +167,9 @@ class AppStrings {
     lateinit var recurringSectionHint: String
     lateinit var noRecurring: String
     lateinit var noRecurringHint: String
+    lateinit var displayGroup: String
+    lateinit var walletGroup: String
+    lateinit var helpGroup: String
     lateinit var privacySecurity: String
     lateinit var hideBalanceSetting: String
     lateinit var hideBalanceSettingHint: String
@@ -197,7 +201,11 @@ class AppStrings {
     lateinit var expenseCategoryPlus: String
     lateinit var incomeCategoryPlus: String
     lateinit var recurringRowSubtitle: (Int, String) -> String
+    lateinit var everyDayOfMonth: (Int) -> String
     lateinit var perMonth: String
+    lateinit var addRecurring: String
+    lateinit var recurringAddNote: String
+    lateinit var recurringAdded: String
     lateinit var editRecurring: String
     lateinit var amountPerMonth: String
     lateinit var dayOfMonthLabel: String
@@ -225,6 +233,9 @@ class AppStrings {
     lateinit var themeLight: String
     lateinit var themeDark: String
     lateinit var themeSystem: String
+    lateinit var themeLightHint: String
+    lateinit var themeDarkHint: String
+    lateinit var themeSystemHint: String
     lateinit var balanceCardTheme: String
     lateinit var balanceCardThemeHint: String
     lateinit var glassEffect: String
@@ -235,6 +246,12 @@ class AppStrings {
     lateinit var balanceThemeSunset: String
     lateinit var balanceThemeRose: String
     lateinit var balanceThemeMidnight: String
+    lateinit var balanceThemeForest: String
+    lateinit var balanceThemeBeach: String
+    lateinit var balanceThemeSakura: String
+    lateinit var balanceThemeNinja: String
+    lateinit var balanceThemeCar: String
+    lateinit var balanceThemeRobot: String
     lateinit var balanceThemeCustom: String
     lateinit var customWallpaperPick: String
     lateinit var customWallpaperChange: String
@@ -245,7 +262,58 @@ class AppStrings {
     lateinit var cropWallpaperZoom: String
     lateinit var cropWallpaperFailed: String
     lateinit var reportTitle: String
+    lateinit var totalAssets: String
+    lateinit var assetComposition: String
+    lateinit var assetSubtitle: String
+    lateinit var assetExcludedForeign: String
+    lateinit var walletCount: (Int) -> String
+    lateinit var walletsWord: (Int) -> String
     lateinit var exportCsv: String
+    lateinit var billsTitle: String
+    lateinit var billsHint: String
+    lateinit var billsProfileSubtitle: (Int) -> String
+    lateinit var addBill: String
+    lateinit var editBill: String
+    lateinit var billName: String
+    lateinit var billAmount: String
+    lateinit var billDueDay: String
+    lateinit var billDueToday: String
+    lateinit var billDueTomorrow: String
+    lateinit var billDueInDays: (Int) -> String
+    lateinit var billOverdueDays: (Int) -> String
+    lateinit var billPaidThisMonth: String
+    lateinit var billPayAndRecord: String
+    lateinit var billRemindLater: String
+    lateinit var billSnoozed: String
+    lateinit var billPaidMessage: (String) -> String
+    lateinit var billSaved: String
+    lateinit var billDeleted: String
+    lateinit var billNameEmpty: String
+    lateinit var deleteBill: String
+    lateinit var deleteBillConfirm: String
+    lateinit var noBills: String
+    lateinit var noBillsHint: String
+    lateinit var billNearest: String
+    lateinit var exportPdf: String
+    lateinit var sharePdf: String
+    lateinit var savePdf: String
+    lateinit var exportReportTitle: String
+    lateinit var exportSheetSubtitle: (String) -> String
+    lateinit var sharePdfDesc: String
+    lateinit var savePdfDesc: String
+    lateinit var exportCsvDesc: String
+    lateinit var pdfReportTitle: String
+    lateinit var pdfGenerated: (String) -> String
+    lateinit var pdfBalanceCol: String
+    lateinit var pdfShareCol: String
+    lateinit var pdfTxList: String
+    lateinit var pdfDateCol: String
+    lateinit var pdfDescCol: String
+    lateinit var pdfAmountCol: String
+    lateinit var pdfFooter: String
+    lateinit var pdfNoTransactions: String
+    lateinit var pdfPage: (Int) -> String
+    lateinit var exportFailed: String
     lateinit var previousPeriod: String
     lateinit var nextPeriod: String
     lateinit var periodMonth: String
@@ -321,6 +389,12 @@ class AppStrings {
         BalanceCardTheme.SUNSET -> balanceThemeSunset
         BalanceCardTheme.ROSE -> balanceThemeRose
         BalanceCardTheme.MIDNIGHT -> balanceThemeMidnight
+        BalanceCardTheme.FOREST -> balanceThemeForest
+        BalanceCardTheme.BEACH -> balanceThemeBeach
+        BalanceCardTheme.SAKURA -> balanceThemeSakura
+        BalanceCardTheme.NINJA -> balanceThemeNinja
+        BalanceCardTheme.CAR -> balanceThemeCar
+        BalanceCardTheme.ROBOT -> balanceThemeRobot
         BalanceCardTheme.CUSTOM -> balanceThemeCustom
     }
 
@@ -340,6 +414,8 @@ class AppStrings {
     lateinit var goalName: String
     lateinit var targetAmount: String
     lateinit var deadlineOptional: String
+    lateinit var pickDate: String
+    lateinit var noDeadline: String
     lateinit var savedOf: (String, String) -> String
     lateinit var remainingToGoal: (String) -> String
     lateinit var goalReached: String
@@ -393,22 +469,146 @@ class AppStrings {
     lateinit var supportSubtitle: String
     lateinit var githubLabel: String
     lateinit var websiteLabel: String
+    lateinit var checkUpdate: String
+    lateinit var checkingUpdate: String
+    lateinit var upToDate: String
+    lateinit var updateAvailable: (String) -> String
+    lateinit var downloadVersion: (String) -> String
+    lateinit var updateCheckFailed: String
+    lateinit var includeCanary: String
+    lateinit var includeCanaryHint: String
+    lateinit var currencyRatesTitle: String
+    lateinit var ratesLastUpdated: (String) -> String
+    lateinit var ratesNeverUpdated: String
+    lateinit var updateRatesOnline: String
+    lateinit var updatingRates: String
+    lateinit var ratesUpdateFailed: String
+    lateinit var ratesUpdated: String
+    lateinit var rateSource: (String) -> String
+    lateinit var ratesPrivacyNote: String
+    lateinit var fetchingRate: String
+    lateinit var rateFetchFailed: String
+    lateinit var manageWallets: String
+    lateinit var manageWalletsSubtitle: String
+    lateinit var reviewTransactions: String
+    lateinit var reviewSubtitle: String
+    lateinit var waitingReview: (Int) -> String
+    lateinit var importStatement: String
+    lateinit var imageWord: String
+    lateinit var noneYet: String
+    lateinit var activeMonthly: (Int) -> String
+    lateinit var biometricUnlock: String
+    lateinit var biometricNone: String
+    lateinit var biometricHint: String
+    lateinit var biometricEnrollFirst: String
+    lateinit var exportImport: String
+    lateinit var currencyLabel: String
+    lateinit var rateLabel: (String) -> String
+    lateinit var rateAutoFilledHint: String
+    lateinit var unlockUangKu: String
+    lateinit var biometricPromptSubtitle: String
+    lateinit var usePin: String
+    lateinit var billChannelName: String
+    lateinit var billChannelDesc: String
+    lateinit var billDueTodayNotif: String
+    lateinit var billDueTomorrowNotif: String
+    lateinit var billNotifTitle: (String, String) -> String
+    lateinit var reminderNotifTitle: String
+    lateinit var reminderNotifBody: String
+    lateinit var reminderChannelName: String
+    lateinit var reminderChannelDesc: String
+    lateinit var thisMonth: String
+    lateinit var detectedNotSaved: (Int) -> String
+    lateinit var autoDetectTitle: String
+    lateinit var autoDetectHint: String
+    lateinit var notifAccessNotGranted: String
+    lateinit var openNotifAccess: String
+    lateinit var notifAccessOff: String
+    lateinit var listenerConnectedLastSeen: (String, String) -> String
+    lateinit var listenerConnectedNone: String
+    lateinit var listenerNotConnected: String
+    lateinit var listenerDetailHint: String
+    lateinit var rescanNotifications: String
+    lateinit var noReviewTx: String
+    lateinit var noReviewHint: String
+    lateinit var saveToWallet: String
+    lateinit var createWalletFirst: String
+    lateinit var savedMsg: String
+    lateinit var ignore: String
+    lateinit var saveAll: String
+    lateinit var allSavedMsg: String
+    lateinit var noTxInFile: String
+    lateinit var linesRead: (Int) -> String
+    lateinit var importStatementHint: String
+    lateinit var readingFile: String
+    lateinit var pickStatementFile: String
+    lateinit var importToWalletFound: (Int) -> String
+    lateinit var duplicateWord: String
+    lateinit var importCountTx: (Int) -> String
+    lateinit var currencyNameUsd: String
+    lateinit var currencyNameSgd: String
+    lateinit var currencyNameMyr: String
+    lateinit var currencyNameJpy: String
+    lateinit var currencyNameAud: String
+    lateinit var currencyNameGbp: String
+    lateinit var rateWord: String
+    lateinit var rateNotSet: String
+    lateinit var totalAcrossWallets: String
+    lateinit var foreignConvertHint: String
     fun categoryName(name: String): String {
         if (language == AppLanguage.ID) return name
-        return when (name) {
-            "Makan & Minum" -> "Food & Dining"
-            "Transport" -> "Transport"
-            "Hiburan" -> "Entertainment"
-            "Belanja" -> "Shopping"
-            "Tagihan" -> "Bills"
-            "Kesehatan" -> "Health"
-            "Pendidikan" -> "Education"
-            "Gaji" -> "Salary"
-            "Freelance" -> "Freelance"
-            "Investasi" -> "Investment"
-            "Hadiah" -> "Gift"
-            "Lainnya" -> "Others"
-            else -> name
+        val index = when (name) {
+            "Makan & Minum" -> 0
+            "Transport" -> 1
+            "Hiburan" -> 2
+            "Belanja" -> 3
+            "Tagihan" -> 4
+            "Kesehatan" -> 5
+            "Pendidikan" -> 6
+            "Gaji" -> 7
+            "Freelance" -> 8
+            "Investasi" -> 9
+            "Hadiah" -> 10
+            "Lainnya" -> 11
+            else -> return name
+        }
+        return when (language) {
+            AppLanguage.EN -> listOf(
+                "Food & Dining", "Transport", "Entertainment", "Shopping",
+                "Bills", "Health", "Education", "Salary",
+                "Freelance", "Investment", "Gift", "Others",
+            )[index]
+            AppLanguage.JA -> listOf(
+                "食費", "交通費", "娯楽", "買い物",
+                "請求・支払い", "健康", "教育", "給料",
+                "フリーランス", "投資", "贈り物", "その他",
+            )[index]
+            AppLanguage.ZH -> listOf(
+                "餐饮", "交通", "娱乐", "购物",
+                "账单", "健康", "教育", "工资",
+                "自由职业", "投资", "礼物", "其他",
+            )[index]
+            AppLanguage.AR -> listOf(
+                "طعام وشراب", "مواصلات", "ترفيه", "تسوق",
+                "فواتير", "صحة", "تعليم", "راتب",
+                "عمل حر", "استثمار", "هدية", "أخرى",
+            )[index]
+            AppLanguage.PT -> listOf(
+                "Alimentação", "Transporte", "Lazer", "Compras",
+                "Contas", "Saúde", "Educação", "Salário",
+                "Freelance", "Investimento", "Presente", "Outros",
+            )[index]
+            AppLanguage.ES -> listOf(
+                "Comida y bebida", "Transporte", "Entretenimiento", "Compras",
+                "Facturas", "Salud", "Educación", "Salario",
+                "Freelance", "Inversión", "Regalo", "Otros",
+            )[index]
+            AppLanguage.JV -> listOf(
+                "Mangan & Ngombe", "Transportasi", "Hiburan", "Blanja",
+                "Tagihan", "Kesehatan", "Pendidikan", "Gaji",
+                "Freelance", "Investasi", "Hadiah", "Liyane",
+            )[index]
+            AppLanguage.ID -> name
         }
     }
 }
@@ -452,10 +652,10 @@ val IdStrings = AppStrings().apply {
     netThisMonth = { "$it bulan ini" }
     netNegativeThisMonth = { "$it bulan ini" }
     myWallets = "Dompet Saya"
-    addPlus = "+ Tambah"
+    addPlus = "Tambah"
     noWallets = "Belum ada dompet"
     addFirstWallet = "Tambahkan dompet pertamamu ya."
-    addWalletPlus = "+ Tambah Dompet"
+    addWalletPlus = "Tambah Dompet"
     balance = "Saldo"
     spendingOf = { "Pengeluaran $it" }
     noSpendingThisMonth = "Belum ada pengeluaran bulan ini"
@@ -468,7 +668,7 @@ val IdStrings = AppStrings().apply {
     seeAll = "Lihat Semua"
     noTransactions = "Belum ada transaksi"
     startRecording = "Yuk mulai catat keuanganmu."
-    recordTransactionPlus = "+ Catat Transaksi"
+    recordTransactionPlus = "Catat Transaksi"
     addWallet = "Tambah Dompet"
     editWallet = "Edit Dompet"
     walletName = "Nama dompet"
@@ -480,7 +680,7 @@ val IdStrings = AppStrings().apply {
     walletNameEmpty = "Nama dompet tidak boleh kosong."
     budgetLimitOf = { "Batas pengeluaran $it" }
     monthlyBudget = "Budget Bulanan"
-    setPlus = "+ Atur"
+    setPlus = "Atur"
     change = "Ubah"
     noMonthlyBudget = "Belum ada budget bulanan"
     setMonthlyBudgetHint = "Atur batas pengeluaran bulan ini biar lebih terkendali."
@@ -493,7 +693,7 @@ val IdStrings = AppStrings().apply {
     budgetByCategory = "Budget per Kategori"
     noCategoryBudget = "Belum ada budget kategori"
     categoryBudgetExample = "Misalnya batasi Makan & Minum per bulan."
-    addCategoryBudgetPlus = "+ Tambah Budget Kategori"
+    addCategoryBudgetPlus = "Tambah Budget Kategori"
     spentOfLimit = { spent, limit -> "$spent dari $limit" }
     overBudgetBy = { "Melebihi budget $it" }
     almostOutRemaining = { "Hampir habis, sisa $it" }
@@ -519,7 +719,7 @@ val IdStrings = AppStrings().apply {
     adjustFilterHint = "Coba ubah filter, atau catat transaksi baru lewat tombol +."
     csvHeader = "Tanggal,Jenis,Kategori,Dompet,Ke Dompet,Deskripsi,Jumlah\n"
     transactionNumber = { "Transaksi #${it}" }
-    addTransactionPlus = "+ Transaksi"
+    addTransactionPlus = "Tambah Transaksi"
     saveAmount = { "Simpan $it" }
     completeAllTransactions = "Lengkapi jumlah, kategori, dan dompet di semua transaksi ya."
     editTransaction = "Edit Transaksi"
@@ -535,7 +735,8 @@ val IdStrings = AppStrings().apply {
     calculator = "Kalkulator"
     searchCategory = "Cari kategori"
     noMatchingCategory = "Tidak ada kategori yang cocok."
-    newCategoryPlus = "+ Kategori Baru"
+    newCategoryPlus = "Kategori Baru"
+    newCategoryShort = "Baru"
     recurringMonthly = "Transaksi berulang setiap bulan"
     recurringMonthlyHint = "Otomatis tercatat lagi bulan depan. Bisa diubah di Profil."
     newIncomeCategory = "Kategori Pemasukan Baru"
@@ -570,7 +771,10 @@ val IdStrings = AppStrings().apply {
     recurringTransactions = "Transaksi Berulang"
     recurringSectionHint = "Transaksi yang otomatis tercatat setiap bulan. Ketuk untuk mengubah atau menghentikannya."
     noRecurring = "Belum ada transaksi berulang"
-    noRecurringHint = "Centang \"berulang setiap bulan\" saat mencatat gaji atau langganan."
+    noRecurringHint = "Ketuk \"Tambah Transaksi Berulang\" untuk gaji, langganan, dan lainnya."
+    displayGroup = "Tampilan"
+    walletGroup = "Dompet"
+    helpGroup = "Bantuan"
     privacySecurity = "Privasi & Keamanan"
     hideBalanceSetting = "Sembunyikan saldo"
     hideBalanceSettingHint = "Saldo tetap disembunyikan sampai kamu tampilkan lagi."
@@ -587,8 +791,8 @@ val IdStrings = AppStrings().apply {
     export = "Ekspor"
     import = "Impor"
     aboutUangKu = "Tentang UangKu"
-    aboutDescription = "v1.0.0 — pencatat keuangan pribadi yang full offline, tanpa login. " +
-        "Semua data tersimpan di perangkat ini saja."
+    aboutDescription = "Pencatat keuangan pribadi tanpa login. Semua data tersimpan lokal " +
+        "di HP kamu, internet hanya dipakai untuk mengecek update dan kurs."
     deleteAllData = "Hapus Semua Data"
     backupSaved = "Backup tersimpan."
     backupSaveFailed = "Backup gagal disimpan."
@@ -604,13 +808,17 @@ val IdStrings = AppStrings().apply {
         "Ekspor backup dulu kalau masih dibutuhkan."
     yesDeleteAll = "Ya, hapus semua"
     hiddenCategoryNote = "Kategori tersembunyi tidak muncul saat mencatat transaksi."
-    expenseCategoryPlus = "+ Kategori Pengeluaran"
-    incomeCategoryPlus = "+ Kategori Pemasukan"
+    expenseCategoryPlus = "Kategori Pengeluaran"
+    incomeCategoryPlus = "Kategori Pemasukan"
     recurringRowSubtitle = { day, wallet -> "Setiap tanggal $day · $wallet" }
+    everyDayOfMonth = { day -> "Setiap tanggal $day" }
     perMonth = "per bulan"
+    addRecurring = "Tambah Transaksi Berulang"
+    recurringAddNote = "Transaksi bulan ini langsung tercatat pada tanggal yang dipilih, lalu otomatis tercatat lagi setiap bulan."
+    recurringAdded = "Transaksi berulang ditambahkan."
     editRecurring = "Edit Transaksi Berulang"
     amountPerMonth = "Jumlah per bulan"
-    dayOfMonthLabel = "Tanggal setiap bulan (1-31)"
+    dayOfMonthLabel = "Tanggal setiap bulan"
     recurringEditNote = "Perubahan berlaku untuk bulan berikutnya. Transaksi yang sudah tercatat tidak berubah."
     stopRecurring = "Hentikan transaksi berulang ini"
     stopRecurringConfirm = "Hentikan? Transaksi yang sudah tercatat tetap tersimpan, " +
@@ -636,6 +844,9 @@ val IdStrings = AppStrings().apply {
     themeLight = "Terang"
     themeDark = "Gelap"
     themeSystem = "Sistem"
+    themeLightHint = "Selalu terang, cerah di siang hari"
+    themeDarkHint = "Selalu gelap, nyaman di malam hari"
+    themeSystemHint = "Ikuti pengaturan HP"
     balanceCardTheme = "Tema Kartu"
     balanceCardThemeHint = "Gradien kartu saldo di Home dan widget"
     glassEffect = "Efek Gradient"
@@ -646,6 +857,12 @@ val IdStrings = AppStrings().apply {
     balanceThemeSunset = "Senja"
     balanceThemeRose = "Mawar"
     balanceThemeMidnight = "Tengah Malam"
+    balanceThemeForest = "Hutan"
+    balanceThemeBeach = "Pantai"
+    balanceThemeSakura = "Sakura"
+    balanceThemeNinja = "Ninja"
+    balanceThemeCar = "Mobil"
+    balanceThemeRobot = "Future Robot"
     balanceThemeCustom = "Custom Wallpaper"
     customWallpaperPick = "Pilih foto dari galeri"
     customWallpaperChange = "Ganti foto"
@@ -656,7 +873,58 @@ val IdStrings = AppStrings().apply {
     cropWallpaperZoom = "Zoom"
     cropWallpaperFailed = "Foto tidak bisa dibuka, coba foto lain ya."
     reportTitle = "Laporan"
+    totalAssets = "Total Aset"
+    assetComposition = "Komposisi Aset"
+    assetSubtitle = "Semua saldo dompet saat ini"
+    assetExcludedForeign = "Dompet asing tanpa kurs manual tidak masuk total"
+    walletCount = { "$it dompet" }
+    walletsWord = { "dompet" }
     exportCsv = "Ekspor CSV"
+    billsTitle = "Pengingat Tagihan"
+    billsHint = "Tagihan bulananmu diingatkan H-1 dan hari jatuh tempo. Bayar sekali tap, langsung tercatat sebagai pengeluaran."
+    billsProfileSubtitle = { if (it == 0) "Belum ada tagihan" else "$it tagihan bulanan" }
+    addBill = "Tambah Tagihan"
+    editBill = "Edit Tagihan"
+    billName = "Nama tagihan"
+    billAmount = "Nominal tagihan"
+    billDueDay = "Tanggal jatuh tempo"
+    billDueToday = "Hari ini"
+    billDueTomorrow = "Besok"
+    billDueInDays = { "$it hari lagi" }
+    billOverdueDays = { "Terlambat $it hari" }
+    billPaidThisMonth = "Sudah dibayar"
+    billPayAndRecord = "Bayar & Catat"
+    billRemindLater = "Ingatkan Nanti"
+    billSnoozed = "Diingatkan lagi besok ya."
+    billPaidMessage = { "Tagihan $it tercatat sebagai pengeluaran." }
+    billSaved = "Tagihan tersimpan."
+    billDeleted = "Tagihan dihapus."
+    billNameEmpty = "Isi nama tagihannya dulu ya."
+    deleteBill = "Hapus tagihan ini"
+    deleteBillConfirm = "Hapus pengingat tagihan ini? Transaksi yang sudah tercatat tetap tersimpan."
+    noBills = "Belum ada tagihan"
+    noBillsHint = "Tambahkan listrik, internet, atau langgananmu biar tidak kelewat jatuh tempo."
+    billNearest = "Tagihan terdekat"
+    exportPdf = "Ekspor PDF"
+    sharePdf = "Bagikan PDF"
+    savePdf = "Simpan PDF"
+    exportReportTitle = "Ekspor Laporan"
+    exportSheetSubtitle = { "$it \u00b7 PDF A4, siap dibagikan" }
+    sharePdfDesc = "Kirim lewat WhatsApp, email, dll"
+    savePdfDesc = "Simpan ke folder pilihanmu"
+    exportCsvDesc = "Data mentah buat spreadsheet"
+    pdfReportTitle = "Laporan Keuangan UangKu"
+    pdfGenerated = { "Dibuat $it" }
+    pdfBalanceCol = "Saldo"
+    pdfShareCol = "Porsi"
+    pdfTxList = "Daftar Transaksi"
+    pdfDateCol = "Tanggal"
+    pdfDescCol = "Keterangan"
+    pdfAmountCol = "Nominal"
+    pdfFooter = "UangKu · Money tracker tanpa login · Data tersimpan lokal di HP kamu"
+    pdfNoTransactions = "Tidak ada transaksi di periode ini."
+    pdfPage = { "Halaman $it" }
+    exportFailed = "Ekspor gagal, coba lagi ya."
     previousPeriod = "Periode sebelumnya"
     nextPeriod = "Periode berikutnya"
     periodMonth = "Bulan"
@@ -707,7 +975,7 @@ val IdStrings = AppStrings().apply {
     csvCategoryHeader = "Kategori Pengeluaran,Jumlah,Persen\n"
     welcomeTitle = "Selamat datang di UangKu"
     welcomeSubtitle = "Catat keuanganmu dengan tenang dan rapi, langsung dari HP ini."
-    fullOffline = "Full offline"
+    fullOffline = "Data lokal"
     noLogin = "Tanpa login"
     dataOnThisPhone = "Data di HP ini"
     getToKnow = "Kenalan dulu yuk"
@@ -718,7 +986,7 @@ val IdStrings = AppStrings().apply {
     initialBalanceOptional = "Saldo awal (opsional, tidak dihitung pemasukan)"
     startNow = "Mulai Sekarang"
     fillNameFirst = "Isi nama kamu dulu ya."
-    dataStoredOnlyHere = "Semua data tersimpan di HP ini saja, tanpa internet."
+    dataStoredOnlyHere = "Semua data tersimpan di HP ini saja. Internet hanya untuk cek update dan kurs."
     defaultWalletName = "Dompet Utama"
     helloName = { "Halo, $it" }
     uangkuLocked = "UangKu terkunci"
@@ -734,11 +1002,13 @@ val IdStrings = AppStrings().apply {
     chooseWallet = "Pilih Dompet"
     goalsTitle = "Target Tabungan"
     goalsSubtitle = "Sisihkan uang buat impianmu"
-    addGoal = "+ Target Baru"
+    addGoal = "Target Baru"
     editGoal = "Edit Target"
     goalName = "Nama target"
     targetAmount = "Nominal target"
     deadlineOptional = "Tenggat (opsional)"
+    pickDate = "Pilih Tanggal"
+    noDeadline = "Tanpa tenggat"
     savedOf = { a, b -> "$a dari $b" }
     remainingToGoal = { "Kurang $it lagi" }
     goalReached = "Target tercapai!"
@@ -756,7 +1026,7 @@ val IdStrings = AppStrings().apply {
     goalNameEmpty = "Nama targetnya diisi dulu ya."
     withdrawExceedsSaved = "Nominal tarik melebihi yang sudah terkumpul."
     challengesTitle = "Tantangan Hemat"
-    addChallenge = "+ Tantangan Baru"
+    addChallenge = "Tantangan Baru"
     challengeName = "Nama tantangan (opsional)"
     challengeLimit = "Batas pengeluaran"
     weekly = "Mingguan"
@@ -792,6 +1062,93 @@ val IdStrings = AppStrings().apply {
     supportSubtitle = "Gabung channel Telegram kami"
     githubLabel = "GitHub"
     websiteLabel = "Website"
+    checkUpdate = "Cek Update"
+    checkingUpdate = "Mengecek update..."
+    upToDate = "Sudah versi terbaru"
+    updateAvailable = { "Update tersedia: $it" }
+    downloadVersion = { "Download $it" }
+    updateCheckFailed = "Gagal mengecek update. Periksa koneksi internetmu ya."
+    includeCanary = "Ikut versi Canary (pre-release)"
+    includeCanaryHint = "Kalau aktif, cek update ikut melihat versi Canary terbaru."
+    currencyRatesTitle = "Kurs Mata Uang"
+    ratesLastUpdated = { "Terakhir diperbarui $it" }
+    ratesNeverUpdated = "Belum pernah diperbarui online"
+    updateRatesOnline = "Perbarui Kurs Online"
+    updatingRates = "Memperbarui kurs..."
+    ratesUpdateFailed = "Gagal memperbarui kurs. Periksa koneksi internetmu ya."
+    ratesUpdated = "Kurs berhasil diperbarui."
+    rateSource = { "Sumber: $it" }
+    ratesPrivacyNote = "Kurs tersimpan lokal, Total Aset tetap terhitung offline. " +
+        "Yang dikirim hanya kode mata uang, bukan saldo kamu."
+    fetchingRate = "Mengambil kurs online..."
+    rateFetchFailed = "Kurs online gagal diambil, isi manual saja ya."
+    manageWallets = "Kelola Dompet"
+    manageWalletsSubtitle = "Edit dompet & mata uang"
+    reviewTransactions = "Review Transaksi"
+    reviewSubtitle = "Auto-detect bank & e-wallet"
+    waitingReview = { "$it menunggu review" }
+    importStatement = "Import Mutasi"
+    imageWord = "Gambar"
+    noneYet = "Belum ada"
+    activeMonthly = { "$it aktif \u00b7 bulanan" }
+    biometricUnlock = "Buka dengan biometrik"
+    biometricNone = "Belum ada biometrik terdaftar di perangkat ini"
+    biometricHint = "Sidik jari atau wajah, PIN tetap jadi cadangan"
+    biometricEnrollFirst = "Daftarkan sidik jari/wajah di pengaturan sistem dulu"
+    exportImport = "Ekspor / Impor"
+    currencyLabel = "Mata uang"
+    rateLabel = { "Kurs (Rp per 1 $it)" }
+    rateAutoFilledHint = "Terisi dari kurs online; ubah kalau mau pakai kurs sendiri."
+    unlockUangKu = "Buka UangKu"
+    biometricPromptSubtitle = "Pakai sidik jari atau wajah"
+    usePin = "Pakai PIN"
+    billChannelName = "Pengingat tagihan"
+    billChannelDesc = "Pengingat sebelum tagihan bulanan jatuh tempo"
+    billDueTodayNotif = "jatuh tempo hari ini"
+    billDueTomorrowNotif = "jatuh tempo besok"
+    billNotifTitle = { a, b -> "Tagihan $a $b" }
+    reminderNotifTitle = "Catat transaksi hari ini"
+    reminderNotifBody = "Jangan lupa catat pemasukan dan pengeluaranmu di UangKu."
+    reminderChannelName = "Pengingat harian"
+    reminderChannelDesc = "Pengingat harian untuk mencatat transaksi"
+    thisMonth = "bulan ini"
+    detectedNotSaved = { "$it terdeteksi \u00b7 belum tersimpan" }
+    autoDetectTitle = "Auto-detect transaksi"
+    autoDetectHint = "Notifikasi bank & e-wallet dibaca lokal. Tidak ada yang tersimpan otomatis."
+    notifAccessNotGranted = "Akses notifikasi belum diberikan."
+    openNotifAccess = "Buka akses notifikasi"
+    notifAccessOff = "Akses notifikasi mati \u00b7 auto-detect berhenti"
+    listenerConnectedLastSeen = { a, b -> "Listener terhubung \u00b7 terakhir $a, $b" }
+    listenerConnectedNone = "Listener terhubung \u00b7 belum ada notifikasi terlihat"
+    listenerNotConnected = "Listener tidak terhubung \u00b7 cek akses/autostart"
+    listenerDetailHint = "Kalau notifikasi sudah masuk, akses notifikasi atau autostart aplikasi ini mungkin mati."
+    rescanNotifications = "Pindai ulang notifikasi"
+    noReviewTx = "Belum ada yang perlu direview"
+    noReviewHint = "Transaksi bank/e-wallet yang terdeteksi akan muncul di sini dulu."
+    saveToWallet = "Simpan ke dompet"
+    createWalletFirst = "Buat dompet dulu ya"
+    savedMsg = "Tersimpan"
+    ignore = "Abaikan"
+    saveAll = "Simpan Semua"
+    allSavedMsg = "Semua tersimpan"
+    noTxInFile = "Tidak ada transaksi ditemukan di file itu"
+    linesRead = { "$it baris terbaca" }
+    importStatementHint = "Pilih file mutasi bank. Preview dulu, duplikat ditandai, tidak ada yang terimport sebelum kamu konfirmasi."
+    readingFile = "Membaca file..."
+    pickStatementFile = "Pilih File Mutasi"
+    importToWalletFound = { "Import ke dompet \u00b7 $it ditemukan" }
+    duplicateWord = "Duplikat"
+    importCountTx = { "Import $it Transaksi" }
+    currencyNameUsd = "Dolar AS"
+    currencyNameSgd = "Dolar Singapura"
+    currencyNameMyr = "Ringgit Malaysia"
+    currencyNameJpy = "Yen Jepang"
+    currencyNameAud = "Dolar Australia"
+    currencyNameGbp = "Pound Inggris"
+    rateWord = "kurs"
+    rateNotSet = "kurs belum diisi"
+    totalAcrossWallets = "Total semua dompet"
+    foreignConvertHint = "mata uang asing dikonversi dengan kurs"
 }
 
 val EnStrings = AppStrings().apply {
@@ -833,10 +1190,10 @@ val EnStrings = AppStrings().apply {
     netThisMonth = { "$it this month" }
     netNegativeThisMonth = { "$it this month" }
     myWallets = "My Wallets"
-    addPlus = "+ Add"
+    addPlus = "Add"
     noWallets = "No wallets yet"
     addFirstWallet = "Add your first wallet."
-    addWalletPlus = "+ Add Wallet"
+    addWalletPlus = "Add Wallet"
     balance = "Balance"
     spendingOf = { "Spending in $it" }
     noSpendingThisMonth = "No spending this month yet"
@@ -849,7 +1206,7 @@ val EnStrings = AppStrings().apply {
     seeAll = "See All"
     noTransactions = "No transactions yet"
     startRecording = "Start tracking your money."
-    recordTransactionPlus = "+ Record Transaction"
+    recordTransactionPlus = "Record Transaction"
     addWallet = "Add Wallet"
     editWallet = "Edit Wallet"
     walletName = "Wallet name"
@@ -861,7 +1218,7 @@ val EnStrings = AppStrings().apply {
     walletNameEmpty = "Wallet name cannot be empty."
     budgetLimitOf = { "Spending limit for $it" }
     monthlyBudget = "Monthly Budget"
-    setPlus = "+ Set"
+    setPlus = "Set"
     change = "Change"
     noMonthlyBudget = "No monthly budget yet"
     setMonthlyBudgetHint = "Set this month's spending limit to stay in control."
@@ -874,7 +1231,7 @@ val EnStrings = AppStrings().apply {
     budgetByCategory = "Budget by Category"
     noCategoryBudget = "No category budgets yet"
     categoryBudgetExample = "For example, cap Food & Dining per month."
-    addCategoryBudgetPlus = "+ Add Category Budget"
+    addCategoryBudgetPlus = "Add Category Budget"
     spentOfLimit = { spent, limit -> "$spent of $limit" }
     overBudgetBy = { "Over budget by $it" }
     almostOutRemaining = { "Almost out, $it left" }
@@ -900,7 +1257,7 @@ val EnStrings = AppStrings().apply {
     adjustFilterHint = "Try changing the filters, or record a new transaction with the + button."
     csvHeader = "Date,Type,Category,Wallet,To Wallet,Description,Amount\n"
     transactionNumber = { "Transaction #${it}" }
-    addTransactionPlus = "+ Transaction"
+    addTransactionPlus = "Add Transaction"
     saveAmount = { "Save $it" }
     completeAllTransactions = "Please complete the amount, category, and wallet for every transaction."
     editTransaction = "Edit Transaction"
@@ -916,7 +1273,8 @@ val EnStrings = AppStrings().apply {
     calculator = "Calculator"
     searchCategory = "Search categories"
     noMatchingCategory = "No matching category."
-    newCategoryPlus = "+ New Category"
+    newCategoryPlus = "New Category"
+    newCategoryShort = "New"
     recurringMonthly = "Repeats every month"
     recurringMonthlyHint = "Recorded automatically next month. Manage it in Profile."
     newIncomeCategory = "New Income Category"
@@ -951,7 +1309,10 @@ val EnStrings = AppStrings().apply {
     recurringTransactions = "Recurring Transactions"
     recurringSectionHint = "Transactions recorded automatically every month. Tap to edit or stop them."
     noRecurring = "No recurring transactions yet"
-    noRecurringHint = "Tick \"repeats every month\" when recording salary or subscriptions."
+    noRecurringHint = "Tap \"Add Recurring Transaction\" for salary, subscriptions, and more."
+    displayGroup = "Display"
+    walletGroup = "Wallet"
+    helpGroup = "Help"
     privacySecurity = "Privacy & Security"
     hideBalanceSetting = "Hide balance"
     hideBalanceSettingHint = "Balance stays hidden until you show it again."
@@ -968,8 +1329,8 @@ val EnStrings = AppStrings().apply {
     export = "Export"
     import = "Import"
     aboutUangKu = "About UangKu"
-    aboutDescription = "v1.0.0 — a personal finance tracker that is fully offline, no login. " +
-        "All data stays on this device only."
+    aboutDescription = "A personal finance tracker with no login. All your data stays " +
+        "local on this phone; the internet is only used to check for updates and exchange rates."
     deleteAllData = "Delete All Data"
     backupSaved = "Backup saved."
     backupSaveFailed = "Failed to save backup."
@@ -985,13 +1346,17 @@ val EnStrings = AppStrings().apply {
         "Export a backup first if you still need it."
     yesDeleteAll = "Yes, delete all"
     hiddenCategoryNote = "Hidden categories do not appear when recording a transaction."
-    expenseCategoryPlus = "+ Expense Category"
-    incomeCategoryPlus = "+ Income Category"
+    expenseCategoryPlus = "Expense Category"
+    incomeCategoryPlus = "Income Category"
     recurringRowSubtitle = { day, wallet -> "Every day $day · $wallet" }
+    everyDayOfMonth = { day -> "Day $day of every month" }
     perMonth = "per month"
+    addRecurring = "Add Recurring Transaction"
+    recurringAddNote = "This month's transaction is recorded right away on the chosen day, then recorded automatically every month."
+    recurringAdded = "Recurring transaction added."
     editRecurring = "Edit Recurring Transaction"
     amountPerMonth = "Amount per month"
-    dayOfMonthLabel = "Day of month (1-31)"
+    dayOfMonthLabel = "Day of month"
     recurringEditNote = "Changes apply from next month. Already recorded transactions do not change."
     stopRecurring = "Stop this recurring transaction"
     stopRecurringConfirm = "Stop it? Already recorded transactions stay saved, " +
@@ -1017,6 +1382,9 @@ val EnStrings = AppStrings().apply {
     themeLight = "Light"
     themeDark = "Dark"
     themeSystem = "System"
+    themeLightHint = "Always light, bright in daytime"
+    themeDarkHint = "Always dark, easy at night"
+    themeSystemHint = "Follow your phone setting"
     balanceCardTheme = "Card Theme"
     balanceCardThemeHint = "Gradient of the balance card on Home and the widget"
     glassEffect = "Gradient Effect"
@@ -1027,6 +1395,12 @@ val EnStrings = AppStrings().apply {
     balanceThemeSunset = "Sunset"
     balanceThemeRose = "Rose"
     balanceThemeMidnight = "Midnight"
+    balanceThemeForest = "Forest"
+    balanceThemeBeach = "Beach"
+    balanceThemeSakura = "Sakura"
+    balanceThemeNinja = "Ninja"
+    balanceThemeCar = "Car"
+    balanceThemeRobot = "Future Robot"
     balanceThemeCustom = "Custom Wallpaper"
     customWallpaperPick = "Pick a photo from gallery"
     customWallpaperChange = "Change photo"
@@ -1037,7 +1411,58 @@ val EnStrings = AppStrings().apply {
     cropWallpaperZoom = "Zoom"
     cropWallpaperFailed = "That photo could not be opened, try another one."
     reportTitle = "Report"
+    totalAssets = "Total Assets"
+    assetComposition = "Asset Composition"
+    assetSubtitle = "All wallet balances right now"
+    assetExcludedForeign = "Foreign wallets without a manual rate are excluded from the total"
+    walletCount = { if (it == 1) "1 wallet" else "$it wallets" }
+    walletsWord = { if (it == 1) "wallet" else "wallets" }
     exportCsv = "Export CSV"
+    billsTitle = "Bill Reminders"
+    billsHint = "Monthly bills are reminded the day before and on the due date. Pay in one tap and it is recorded as an expense."
+    billsProfileSubtitle = { if (it == 0) "No bills yet" else if (it == 1) "1 monthly bill" else "$it monthly bills" }
+    addBill = "Add Bill"
+    editBill = "Edit Bill"
+    billName = "Bill name"
+    billAmount = "Bill amount"
+    billDueDay = "Due day"
+    billDueToday = "Today"
+    billDueTomorrow = "Tomorrow"
+    billDueInDays = { "In $it days" }
+    billOverdueDays = { "$it days overdue" }
+    billPaidThisMonth = "Paid"
+    billPayAndRecord = "Pay & Record"
+    billRemindLater = "Remind Later"
+    billSnoozed = "We'll remind you again tomorrow."
+    billPaidMessage = { "Bill $it recorded as an expense." }
+    billSaved = "Bill saved."
+    billDeleted = "Bill deleted."
+    billNameEmpty = "Please fill in the bill name first."
+    deleteBill = "Delete this bill"
+    deleteBillConfirm = "Delete this bill reminder? Already recorded transactions stay saved."
+    noBills = "No bills yet"
+    noBillsHint = "Add electricity, internet, or subscriptions so you never miss a due date."
+    billNearest = "Nearest bill"
+    exportPdf = "Export PDF"
+    sharePdf = "Share PDF"
+    savePdf = "Save PDF"
+    exportReportTitle = "Export Report"
+    exportSheetSubtitle = { "$it \u00b7 A4 PDF, ready to share" }
+    sharePdfDesc = "Send via WhatsApp, email, and more"
+    savePdfDesc = "Save to a folder you choose"
+    exportCsvDesc = "Raw data for spreadsheets"
+    pdfReportTitle = "UangKu Financial Report"
+    pdfGenerated = { "Generated $it" }
+    pdfBalanceCol = "Balance"
+    pdfShareCol = "Share"
+    pdfTxList = "Transactions"
+    pdfDateCol = "Date"
+    pdfDescCol = "Description"
+    pdfAmountCol = "Amount"
+    pdfFooter = "UangKu · Money tracker, no login · Data stays on your phone"
+    pdfNoTransactions = "No transactions in this period."
+    pdfPage = { "Page $it" }
+    exportFailed = "Export failed, please try again."
     previousPeriod = "Previous period"
     nextPeriod = "Next period"
     periodMonth = "Month"
@@ -1088,7 +1513,7 @@ val EnStrings = AppStrings().apply {
     csvCategoryHeader = "Expense Category,Amount,Percent\n"
     welcomeTitle = "Welcome to UangKu"
     welcomeSubtitle = "Track your money calmly and neatly, right from this phone."
-    fullOffline = "Fully offline"
+    fullOffline = "Local data"
     noLogin = "No login"
     dataOnThisPhone = "Data on this phone"
     getToKnow = "Let's get to know you"
@@ -1099,7 +1524,7 @@ val EnStrings = AppStrings().apply {
     initialBalanceOptional = "Initial balance (optional, not counted as income)"
     startNow = "Get Started"
     fillNameFirst = "Please enter your name first."
-    dataStoredOnlyHere = "All data is stored on this phone only, without internet."
+    dataStoredOnlyHere = "All data stays on this phone. The internet is only for update and rate checks."
     defaultWalletName = "Main Wallet"
     helloName = { "Hello, $it" }
     uangkuLocked = "UangKu is locked"
@@ -1115,11 +1540,13 @@ val EnStrings = AppStrings().apply {
     chooseWallet = "Choose Wallet"
     goalsTitle = "Savings Goals"
     goalsSubtitle = "Set money aside for your dreams"
-    addGoal = "+ New Goal"
+    addGoal = "New Goal"
     editGoal = "Edit Goal"
     goalName = "Goal name"
     targetAmount = "Target amount"
     deadlineOptional = "Deadline (optional)"
+    pickDate = "Pick a Date"
+    noDeadline = "No deadline"
     savedOf = { a, b -> "$a of $b" }
     remainingToGoal = { "$it to go" }
     goalReached = "Goal reached!"
@@ -1137,7 +1564,7 @@ val EnStrings = AppStrings().apply {
     goalNameEmpty = "Please fill in the goal name first."
     withdrawExceedsSaved = "Withdrawal exceeds the amount saved."
     challengesTitle = "Spending Challenges"
-    addChallenge = "+ New Challenge"
+    addChallenge = "New Challenge"
     challengeName = "Challenge name (optional)"
     challengeLimit = "Spending limit"
     weekly = "Weekly"
@@ -1169,13 +1596,108 @@ val EnStrings = AppStrings().apply {
     reminderSubtitle = "Remind me to record transactions daily"
     reminderTime = "Reminder time"
     reminderPermissionNeeded = "Notification permission is needed for reminders."
-    supportTitle = "Support Contact"
+    supportTitle = "Contact Support"
     supportSubtitle = "Join our Telegram channel"
     githubLabel = "GitHub"
     websiteLabel = "Website"
+    checkUpdate = "Check for Updates"
+    checkingUpdate = "Checking for updates..."
+    upToDate = "You're up to date"
+    updateAvailable = { "Update available: $it" }
+    downloadVersion = { "Download $it" }
+    updateCheckFailed = "Couldn't check for updates. Please check your internet connection."
+    includeCanary = "Include Canary versions (pre-release)"
+    includeCanaryHint = "When on, update checks also look at the newest Canary release."
+    currencyRatesTitle = "Exchange Rates"
+    ratesLastUpdated = { "Last updated $it" }
+    ratesNeverUpdated = "Never updated online yet"
+    updateRatesOnline = "Update Rates Online"
+    updatingRates = "Updating rates..."
+    ratesUpdateFailed = "Couldn't update rates. Please check your internet connection."
+    ratesUpdated = "Rates updated."
+    rateSource = { "Source: $it" }
+    ratesPrivacyNote = "Rates are stored locally, so Total Assets still works offline. " +
+        "Only currency codes are sent, never your balances."
+    fetchingRate = "Fetching the online rate..."
+    rateFetchFailed = "Couldn't fetch the online rate; you can enter it manually."
+    manageWallets = "Manage Wallets"
+    manageWalletsSubtitle = "Edit wallet & currency"
+    reviewTransactions = "Review Transactions"
+    reviewSubtitle = "Auto-detect bank & e-wallet"
+    waitingReview = { "$it waiting for review" }
+    importStatement = "Import Statement"
+    imageWord = "Image"
+    noneYet = "None yet"
+    activeMonthly = { "$it active \u00b7 monthly" }
+    biometricUnlock = "Biometric unlock"
+    biometricNone = "No biometric enrolled on this device"
+    biometricHint = "Fingerprint or face, PIN stays as fallback"
+    biometricEnrollFirst = "Enroll fingerprint/face in system settings first"
+    exportImport = "Export / Import"
+    currencyLabel = "Currency"
+    rateLabel = { "Rate (IDR per 1 $it)" }
+    rateAutoFilledHint = "Filled from the online rate; edit it to use your own."
+    unlockUangKu = "Unlock UangKu"
+    biometricPromptSubtitle = "Use fingerprint or face"
+    usePin = "Use PIN"
+    billChannelName = "Bill reminders"
+    billChannelDesc = "Reminders before monthly bills are due"
+    billDueTodayNotif = "due today"
+    billDueTomorrowNotif = "due tomorrow"
+    billNotifTitle = { a, b -> "Bill $a $b" }
+    reminderNotifTitle = "Record today's transactions"
+    reminderNotifBody = "Don't forget to record your income and expenses in UangKu."
+    reminderChannelName = "Daily reminder"
+    reminderChannelDesc = "Daily reminder to record transactions"
+    thisMonth = "this month"
+    detectedNotSaved = { "$it detected \u00b7 not saved yet" }
+    autoDetectTitle = "Auto-detect transactions"
+    autoDetectHint = "Bank & e-wallet notifications, parsed on-device. Nothing auto-saves."
+    notifAccessNotGranted = "Notification access is not granted yet."
+    openNotifAccess = "Open notification access"
+    notifAccessOff = "Notification access off \u00b7 auto-detect paused"
+    listenerConnectedLastSeen = { a, b -> "Listener connected \u00b7 last seen $a, $b" }
+    listenerConnectedNone = "Listener connected \u00b7 no notification seen yet"
+    listenerNotConnected = "Listener not connected \u00b7 check access/autostart"
+    listenerDetailHint = "If a notification already arrived, notification access or autostart may be off for this app."
+    rescanNotifications = "Rescan notifications"
+    noReviewTx = "No transactions to review"
+    noReviewHint = "Detected bank/e-wallet transactions will appear here first."
+    saveToWallet = "Save to wallet"
+    createWalletFirst = "Create a wallet first"
+    savedMsg = "Saved"
+    ignore = "Ignore"
+    saveAll = "Save All"
+    allSavedMsg = "All saved"
+    noTxInFile = "No transactions found in that file"
+    linesRead = { "$it lines read" }
+    importStatementHint = "Pick a bank statement file. Preview first, duplicates are flagged, nothing imports until you confirm."
+    readingFile = "Reading file..."
+    pickStatementFile = "Pick Statement File"
+    importToWalletFound = { "Import to wallet \u00b7 $it found" }
+    duplicateWord = "Duplicate"
+    importCountTx = { "Import $it Transactions" }
+    currencyNameUsd = "US Dollar"
+    currencyNameSgd = "Singapore Dollar"
+    currencyNameMyr = "Malaysian Ringgit"
+    currencyNameJpy = "Japanese Yen"
+    currencyNameAud = "Australian Dollar"
+    currencyNameGbp = "British Pound"
+    rateWord = "rate"
+    rateNotSet = "rate not set"
+    totalAcrossWallets = "Total across wallets"
+    foreignConvertHint = "foreign currency converted at its rate"
 }
 
 val LocalStrings = compositionLocalOf { IdStrings }
 
-fun stringsFor(language: AppLanguage): AppStrings =
-    if (language == AppLanguage.EN) EnStrings else IdStrings
+fun stringsFor(language: AppLanguage): AppStrings = when (language) {
+    AppLanguage.ID -> IdStrings
+    AppLanguage.EN -> EnStrings
+    AppLanguage.JA -> JaStrings
+    AppLanguage.ZH -> ZhStrings
+    AppLanguage.AR -> ArStrings
+    AppLanguage.PT -> PtStrings
+    AppLanguage.ES -> EsStrings
+    AppLanguage.JV -> JvStrings
+}

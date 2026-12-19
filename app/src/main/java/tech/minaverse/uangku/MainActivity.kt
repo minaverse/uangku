@@ -1,6 +1,8 @@
 package tech.minaverse.uangku
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -17,6 +19,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,7 +56,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.compose.runtime.Composable
@@ -75,6 +81,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -112,6 +119,10 @@ sealed interface Overlay {
     data object Goals : Overlay
     data object Challenges : Overlay
     data object Scan : Overlay
+    data object StatementImport : Overlay
+    data object WalletManage : Overlay
+    data object Recurring : Overlay
+    data object Bills : Overlay
 }
 
 class MainActivity : ComponentActivity() {
@@ -122,6 +133,7 @@ class MainActivity : ComponentActivity() {
         val store = Store(applicationContext)
         store.generateRecurring()
         ReminderScheduler.schedule(applicationContext)
+        BillReminderScheduler.schedule(applicationContext)
         setContent {
             val controller = remember { Controller(store, applicationContext) }
             val snap = controller.snap
@@ -186,10 +198,26 @@ class MainActivity : ComponentActivity() {
                 )
             ) {
                 CompositionLocalProvider(
-                    LocalTextStyle provides TextStyle(fontFamily = JakartaFontFamily),
+                    // TextAlign.Start (not content-based) so Latin wallet
+                    // names/amounts align to the start edge in Arabic RTL
+                    // instead of drifting to the physical left; paragraph
+                    // direction follows content, falling back to RTL for
+                    // Arabic so punctuation/numbers order correctly.
+                    LocalTextStyle provides TextStyle(
+                        fontFamily = JakartaFontFamily,
+                        textAlign = TextAlign.Start,
+                        textDirection = if (snap.language.isRtl)
+                            TextDirection.ContentOrRtl
+                        else TextDirection.ContentOrLtr
+                    ),
                     LocalPalette provides palette,
                     LocalStrings provides strings,
-                    LocalLanguage provides snap.language
+                    LocalLanguage provides snap.language,
+                    // Arabic mirrors the whole UI; other languages stay LTR
+                    // regardless of the device locale.
+                    LocalLayoutDirection provides
+                        if (snap.language.isRtl) LayoutDirection.Rtl
+                        else LayoutDirection.Ltr
                 ) {
                     Surface(modifier = Modifier.fillMaxSize(), color = palette.bg) {
                         // Ambient gradient wash when the Gradient Effect
@@ -223,7 +251,7 @@ fun UangKuApp(controller: Controller) {
     var focusReminder by remember { mutableStateOf(false) }
 
     if (snap.pinHash != null && !unlocked) {
-        PinLockScreen(expectedHash = snap.pinHash, userName = snap.userName) { unlocked = true }
+        PinLockScreen(expectedHash = snap.pinHash, userName = snap.userName, biometricEnabled = snap.biometricEnabled) { unlocked = true }
         return
     }
     if (!snap.onboarded) {
@@ -305,6 +333,22 @@ fun UangKuApp(controller: Controller) {
                         controller = controller,
                         onClose = { overlay = Overlay.None }
                     )
+                    is Overlay.StatementImport -> StatementImportScreen(
+                        controller = controller,
+                        onClose = { overlay = Overlay.None }
+                    )
+                    is Overlay.WalletManage -> WalletManageScreen(
+                        controller = controller,
+                        onClose = { overlay = Overlay.None }
+                    )
+                    is Overlay.Recurring -> RecurringTransactionsScreen(
+                        controller = controller,
+                        onClose = { overlay = Overlay.None }
+                    )
+                    is Overlay.Bills -> BillsScreen(
+                        controller = controller,
+                        onClose = { overlay = Overlay.None }
+                    )
                     is Overlay.EditTx -> EditTransactionScreen(
                         controller = controller,
                         txId = current.txId,
@@ -338,7 +382,8 @@ fun UangKuApp(controller: Controller) {
                                 onOpenReminder = {
                                     focusReminder = true
                                     tab = Tab.PROFILE
-                                }
+                                },
+                                onOpenBills = { overlay = Overlay.Bills }
                             )
                             Tab.TRANSACTIONS -> TransactionsScreen(
                                 controller = controller,
@@ -356,6 +401,10 @@ fun UangKuApp(controller: Controller) {
                                 controller = controller,
                                 onOpenCategories = { overlay = Overlay.Categories },
                                 onOpenCardTheme = { overlay = Overlay.CardTheme },
+                                onOpenStatementImport = { overlay = Overlay.StatementImport },
+                                onOpenWalletManage = { overlay = Overlay.WalletManage },
+                                onOpenRecurring = { overlay = Overlay.Recurring },
+                                onOpenBills = { overlay = Overlay.Bills },
                                 focusReminder = focusReminder,
                                 onFocusReminderHandled = { focusReminder = false }
                             )
@@ -376,6 +425,10 @@ fun UangKuApp(controller: Controller) {
             onScan = {
                 showPlusSheet = false
                 overlay = Overlay.Scan
+            },
+            onImport = {
+                showPlusSheet = false
+                overlay = Overlay.StatementImport
             },
             onTransfer = {
                 showPlusSheet = false
@@ -460,8 +513,8 @@ private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit) {
 }
 
 /**
- * Center + menu: choose how to record — manual entry, receipt scan, or
- * moving balance between wallets. Dismisses on scrim tap, back, or swipe;
+ * Center + menu: choose how to record — manual entry, receipt scan,
+ * statement import, or moving balance between wallets. Dismisses on scrim tap, back, or swipe;
  * picking an option closes the sheet and opens that overlay.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -470,6 +523,7 @@ private fun PlusSheet(
     onDismiss: () -> Unit,
     onManual: () -> Unit,
     onScan: () -> Unit,
+    onImport: () -> Unit,
     onTransfer: () -> Unit
 ) {
     val p = LocalPalette.current
@@ -477,12 +531,15 @@ private fun PlusSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = p.surface
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = sheetMaxHeight())
+                .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp)
         ) {
@@ -511,6 +568,15 @@ private fun PlusSheet(
                 badge = s.plusScanBadge,
                 highlighted = true,
                 onClick = onScan
+            )
+            Spacer(Modifier.height(12.dp))
+            PlusOptionCard(
+                icon = AppIcons.Upload,
+                iconBg = p.warningSoft,
+                iconTint = p.warning,
+                title = s.importStatement,
+                subtitle = "PDF · CSV · " + s.imageWord,
+                onClick = onImport
             )
             Spacer(Modifier.height(12.dp))
             PlusOptionCard(
@@ -727,6 +793,56 @@ private fun OnboardingScreen(controller: Controller) {
     var walletIcon by remember { mutableStateOf("👛") }
     var initialDigits by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var currency by remember { mutableStateOf("IDR") }
+    var rateDigits by remember { mutableStateOf("") }
+    // Exact milli rate behind the whole-rupiah field, so saving without
+    // touching the field keeps an online rate's precision. A manual edit
+    // switches back to the typed whole-rupiah value. (Same as WalletDialog.)
+    var rateMilliExact by remember { mutableStateOf(0L) }
+    var rateManuallyEdited by remember { mutableStateOf(false) }
+    var fetchingRateCode by remember { mutableStateOf<String?>(null) }
+    var rateFetchFailed by remember { mutableStateOf(false) }
+
+    fun pickCurrency(code: String) {
+        if (code == currency) return
+        currency = code
+        rateManuallyEdited = false
+        rateFetchFailed = false
+        if (code == "IDR") {
+            rateDigits = ""
+            rateMilliExact = 0L
+            fetchingRateCode = null
+            return
+        }
+        val stored = storedOnlineRateMilli(controller.store, code)
+        if (stored != null) {
+            rateMilliExact = stored
+            rateDigits = ((stored + 500L) / 1000L).toString()
+            fetchingRateCode = null
+            return
+        }
+        // No stored online rate yet: fetch just this currency code.
+        rateDigits = ""
+        rateMilliExact = 0L
+        fetchingRateCode = code
+        Thread {
+            val result = runCatching { fetchOnlineRates(listOf(code)) }
+            Handler(Looper.getMainLooper()).post {
+                if (fetchingRateCode == code) fetchingRateCode = null
+                result.onSuccess { rates ->
+                    saveOnlineRates(controller.store, rates)
+                    val milli = rates.ratesMilli[code]
+                    // Never overwrite a rate the user typed meanwhile.
+                    if (milli != null && currency == code && !rateManuallyEdited) {
+                        rateMilliExact = milli
+                        rateDigits = ((milli + 500L) / 1000L).toString()
+                    }
+                }.onFailure {
+                    if (currency == code && !rateManuallyEdited) rateFetchFailed = true
+                }
+            }
+        }.start()
+    }
 
     Column(
         modifier = Modifier
@@ -777,12 +893,6 @@ private fun OnboardingScreen(controller: Controller) {
                     s.welcomeSubtitle,
                     color = Color.White.copy(alpha = 0.88f), fontSize = 14.sp
                 )
-                Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OnboardingChip(AppIcons.Lock, s.fullOffline)
-                    OnboardingChip(AppIcons.Ban, s.noLogin)
-                    OnboardingChip(AppIcons.Smartphone, s.dataOnThisPhone)
-                }
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -802,10 +912,44 @@ private fun OnboardingScreen(controller: Controller) {
             Spacer(Modifier.height(8.dp))
             IconPicker(selected = walletIcon, choices = WalletIcons) { walletIcon = it }
             Spacer(Modifier.height(14.dp))
+            Text(s.currencyLabel, color = p.textSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SupportedCurrencies.forEach { code ->
+                    ChoiceChip(code, selected = currency == code) { pickCurrency(code) }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
             AmountField(
                 digits = initialDigits, onDigitsChange = { initialDigits = it },
-                label = s.initialBalanceOptional
+                label = s.initialBalanceOptional,
+                symbol = currencySymbol(currency)
             )
+            if (currency != "IDR") {
+                Spacer(Modifier.height(12.dp))
+                AmountField(
+                    digits = rateDigits,
+                    onDigitsChange = {
+                        rateDigits = it
+                        rateManuallyEdited = true
+                        rateFetchFailed = false
+                    },
+                    label = s.rateLabel(currency)
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    when {
+                        fetchingRateCode == currency -> s.fetchingRate
+                        rateFetchFailed -> s.rateFetchFailed
+                        else -> s.rateAutoFilledHint
+                    },
+                    color = if (rateFetchFailed) p.danger else p.textSecondary,
+                    fontSize = 12.sp
+                )
+            }
             if (error != null) {
                 Spacer(Modifier.height(10.dp))
                 Text(error!!, color = p.danger, fontSize = 13.sp)
@@ -817,8 +961,15 @@ private fun OnboardingScreen(controller: Controller) {
                 name.isBlank() -> error = s.fillNameFirst
                 walletName.isBlank() -> error = s.walletNameEmpty
                 else -> {
+                    val rateMilli = when {
+                        currency == "IDR" -> 0L
+                        rateManuallyEdited -> (parseAmount(rateDigits) ?: 0L) * 1000L
+                        rateMilliExact > 0L -> rateMilliExact
+                        else -> (parseAmount(rateDigits) ?: 0L) * 1000L
+                    }
                     controller.store.addWallet(
-                        walletName.trim(), walletIcon, parseAmount(initialDigits) ?: 0L
+                        walletName.trim(), walletIcon, parseAmount(initialDigits) ?: 0L,
+                        currency, rateMilli
                     )
                     controller.store.setMeta("user_name", name.trim())
                     controller.store.setMeta("onboarded", "1")
@@ -836,29 +987,25 @@ private fun OnboardingScreen(controller: Controller) {
 }
 
 @Composable
-private fun OnboardingChip(icon: ImageVector, text: String) {
-    Box(
-        modifier = Modifier
-            .glassOnGradient(RoundedCornerShape(50))
-            .padding(horizontal = 10.dp, vertical = 6.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = icon, contentDescription = null, tint = Color.White,
-                modifier = Modifier.size(13.dp)
-            )
-            Spacer(Modifier.size(5.dp))
-            Text(text, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
-
-@Composable
-private fun PinLockScreen(expectedHash: String, userName: String, onUnlocked: () -> Unit) {
+private fun PinLockScreen(expectedHash: String, userName: String, biometricEnabled: Boolean = false, onUnlocked: () -> Unit) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    // Biometric first when enabled; PIN below remains the fallback.
+    androidx.compose.runtime.LaunchedEffect(biometricEnabled) {
+        if (biometricEnabled && biometricAvailable(context)) {
+            promptBiometric(
+                context,
+                title = s.unlockUangKu,
+                subtitle = s.biometricPromptSubtitle,
+                cancelText = s.usePin,
+                onSuccess = onUnlocked,
+                onError = { }
+            )
+        }
+    }
     Column(
         modifier = Modifier.fillMaxSize().statusBarsPadding().padding(24.dp),
         verticalArrangement = Arrangement.Center,
@@ -921,6 +1068,23 @@ private fun PinLockScreen(expectedHash: String, userName: String, onUnlocked: ()
         if (error != null) {
             Spacer(Modifier.height(10.dp))
             Text(error!!, color = p.danger, fontSize = 13.sp, textAlign = TextAlign.Center)
+        }
+        if (biometricEnabled && biometricAvailable(context)) {
+            Spacer(Modifier.height(16.dp))
+            SoftButton(
+                s.biometricUnlock,
+                icon = AppIcons.Lock,
+                onClick = {
+                    promptBiometric(
+                        context,
+                        title = s.unlockUangKu,
+                        subtitle = s.biometricPromptSubtitle,
+                        cancelText = s.usePin,
+                        onSuccess = onUnlocked,
+                        onError = { error = it }
+                    )
+                }
+            )
         }
     }
 }

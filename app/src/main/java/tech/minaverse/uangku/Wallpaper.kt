@@ -11,7 +11,7 @@ import android.media.ExifInterface
 import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,11 +41,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -270,23 +267,30 @@ internal object CropGeometry {
  * Custom wallpaper for the Total Saldo card.
  *
  * The picked photo is center-cropped to the card aspect, downscaled and
- * stored as a single JPEG in filesDir. It is deliberately NOT included
- * in the JSON backup (decision: keeps backups small and the photo stays
- * on this phone); restoring a backup with theme "custom" on a phone
- * without the file simply falls back to the Indigo gradient. The
- * home-screen widget always stays on a gradient theme.
+ * stored as a single JPEG in filesDir. Like the avatar photo it is
+ * embedded base64 in the JSON backup ("cardWallpaper" + the
+ * "balance_card_wallpaper" meta timestamp), so restore after
+ * reinstall brings it back; old backups without it keep whatever
+ * wallpaper file already exists. The home-screen widget always
+ * stays on a gradient theme.
  */
 object CardWallpaper {
     private const val FILE_NAME = "card_wallpaper.jpg"
-    // Editor frame, saved JPEG and Tema Kartu preview must all use
-    // this exact aspect, otherwise ContentScale.Crop re-crops the
-    // saved photo in the preview and the framing shifts. The output
-    // size must therefore be an exact multiple of the aspect:
-    // 1210x550 == 2.2 exactly (the old 1200x545 was 2.2018 and lost
-    // a sliver of width to Crop in every 2.2-aspect surface).
-    const val TARGET_ASPECT = 2.2f // width / height of the card
+    // Fallback aspect only. The Home balance card is NOT 2.2: its
+    // height is content-driven (padding + balance + net row + mini
+    // stats, ~221dp) while its width follows the screen, so on a
+    // typical phone it is ~1.6. The old code cropped/saved at 2.2
+    // and the Tema Kartu preview was forced to 2.2, but Home then
+    // displayed the 2.2 JPEG with ContentScale.Crop in a ~1.6 box,
+    // trimming ~27% of the width the editor had shown -- the main
+    // preview-vs-applied mismatch. Now CardThemeScreen measures a
+    // preview built with the exact Home card metrics and passes
+    // that aspect to the editor, and saveCropped writes a JPEG of
+    // exactly the cropped aspect, so Crop on Home/preview (same
+    // width, same content height) shows the whole saved frame.
+    const val TARGET_ASPECT = 2.2f // fallback if unmeasured
     private const val TARGET_WIDTH = 1210
-    private const val TARGET_HEIGHT = 550 // TARGET_WIDTH / TARGET_ASPECT
+    private const val TARGET_HEIGHT = 550 // fallback output height
     // Canonical long edge of the one bitmap shared by editor + save.
     private const val MAX_EDIT_DIM = 2400
 
@@ -395,9 +399,13 @@ object CardWallpaper {
         val cropped = Bitmap.createBitmap(
             bitmap, crop.x, crop.y, crop.width, crop.height
         )
-        // Exact 2.2 output: no re-trim by Crop in preview/card.
+        // Output aspect == cropped aspect exactly (height derived
+        // from the crop, not a fixed 550): no re-trim by Crop when
+        // Home/preview display it at the measured card aspect.
+        val outHeight = (TARGET_WIDTH.toFloat() * crop.height /
+            crop.width).roundToInt().coerceAtLeast(1)
         val scaled = Bitmap.createScaledBitmap(
-            cropped, TARGET_WIDTH, TARGET_HEIGHT, true
+            cropped, TARGET_WIDTH, outHeight, true
         )
         val tmp = File(context.filesDir, "$FILE_NAME.tmp")
         FileOutputStream(tmp).use { out ->
@@ -435,6 +443,9 @@ fun rememberCardWallpaper(version: String?): ImageBitmap? {
 @Composable
 fun WallpaperCropEditor(
     uri: Uri,
+    // Measured Home-card aspect (width/height) from CardThemeScreen;
+    // the editor frame must match the applied card, not a constant.
+    aspect: Float = CardWallpaper.TARGET_ASPECT,
     totalBalanceText: String,
     incomeLabel: String,
     incomeText: String,
@@ -493,7 +504,7 @@ fun WallpaperCropEditor(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .aspectRatio(CardWallpaper.TARGET_ASPECT)
+                            .aspectRatio(aspect)
                             .clip(RoundedCornerShape(24.dp))
                             .background(Color.Black)
                             .onSizeChanged {
@@ -510,30 +521,29 @@ fun WallpaperCropEditor(
                             }
                     ) {
                         if (frameW > 0f && frameH > 0f) {
-                            // Integer layout shared with saveCropped:
-                            // render exactly dispW/dispH at left/top.
+                            // Integer layout shared with saveCropped,
+                            // drawn pixel-exact on Canvas (the old
+                            // Image+requiredSize path round-tripped
+                            // the display size px -> dp -> px and
+                            // could render a pixel size different
+                            // from the layout saveCropped used).
                             val layout = CropGeometry.layout(
                                 bitmap.width, bitmap.height,
                                 frameW.roundToInt(),
                                 frameH.roundToInt(),
                                 zoom, offsetX, offsetY
                             )
-                            val density = LocalDensity.current
-                            // requiredSize: plain size() would be coerced to the frame
-                            // constraints, stretching the photo (FillBounds).
-                            Image(
-                                bitmap = imageBitmap,
-                                contentDescription = null,
-                                contentScale = ContentScale.FillBounds,
-                                modifier = Modifier
-                                    .requiredSize(
-                                        with(density) { layout.dispW.toDp() },
-                                        with(density) { layout.dispH.toDp() }
+                            Canvas(Modifier.matchParentSize()) {
+                                drawImage(
+                                    image = imageBitmap,
+                                    dstOffset = IntOffset(
+                                        layout.left, layout.top
+                                    ),
+                                    dstSize = IntSize(
+                                        layout.dispW, layout.dispH
                                     )
-                                    .offset {
-                                        IntOffset(layout.left, layout.top)
-                                    }
-                            )
+                                )
+                            }
                         }
                         // Readability overlay, same as the real card.
                         Box(
@@ -549,20 +559,21 @@ fun WallpaperCropEditor(
                                     )
                                 )
                         )
-                        Column(modifier = Modifier.padding(18.dp)) {
+                        Column(modifier = Modifier.padding(22.dp)) {
                             Text(
                                 s.totalBalance,
                                 color = Color.White.copy(alpha = 0.85f),
-                                fontSize = 12.sp, fontWeight = FontWeight.Medium
+                                fontSize = 14.sp, fontWeight = FontWeight.Medium
                             )
                             Text(
                                 totalBalanceText, color = Color.White,
-                                fontSize = 28.sp,
+                                fontSize = 34.sp,
                                 fontWeight = FontWeight.ExtraBold, maxLines = 1
                             )
-                            Spacer(Modifier.height(10.dp))
+                            // 8 + net row (~18) + 18: pills sit where Home puts them.
+                            Spacer(Modifier.height(44.dp))
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 for ((label, amount) in listOf(
                                     incomeLabel to incomeText,
@@ -571,20 +582,20 @@ fun WallpaperCropEditor(
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .glassOnGradient(RoundedCornerShape(14.dp))
+                                            .glassOnGradient(RoundedCornerShape(16.dp))
                                             .padding(
-                                                horizontal = 10.dp, vertical = 7.dp
+                                                horizontal = 14.dp, vertical = 12.dp
                                             )
                                     ) {
                                         Column {
                                             Text(
                                                 label,
                                                 color = Color.White.copy(alpha = 0.85f),
-                                                fontSize = 11.sp, maxLines = 1
+                                                fontSize = 12.sp, maxLines = 1
                                             )
                                             Text(
                                                 amount, color = Color.White,
-                                                fontSize = 13.sp,
+                                                fontSize = 15.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 maxLines = 1
                                             )

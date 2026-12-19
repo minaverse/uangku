@@ -5,8 +5,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,21 +21,34 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,17 +66,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.TextStyle as JavaTextStyle
+import java.time.temporal.WeekFields
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -397,8 +422,12 @@ fun formatDate(date: LocalDate, locale: Locale = idLocale): String =
 fun formatMonth(ym: YearMonth, locale: Locale = idLocale): String =
     ym.atDay(1).format(DateTimeFormatter.ofPattern("MMMM yyyy", locale))
 
-fun formatWeekdayDate(date: LocalDate, locale: Locale = idLocale): String =
-    date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", locale))
+fun formatWeekdayDate(date: LocalDate, locale: Locale = idLocale): String {
+    // Arabic comma so the weekday/date order punctuates correctly RTL.
+    val pattern = if (locale.language == "ar") "EEEE\u060C d MMMM yyyy"
+        else "EEEE, d MMMM yyyy"
+    return date.format(DateTimeFormatter.ofPattern(pattern, locale))
+}
 
 fun dayLabel(date: LocalDate, strings: AppStrings = IdStrings): String {
     val today = LocalDate.now()
@@ -582,8 +611,50 @@ fun AppCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     }
 }
 
+/**
+ * Add-action label: Plus vector centered in a small tinted circle left of
+ * clean text (no "+ " text prefix). Lavender circle + primary icon on
+ * light/dashed buttons; white translucent circle on gradient buttons.
+ * RTL-safe: Row start/end semantics mirror the circle to the start side.
+ */
 @Composable
-fun SectionTitle(title: String, actionText: String? = null, onAction: (() -> Unit)? = null) {
+fun PlusLabel(
+    text: String,
+    color: Color? = null,
+    fontSize: TextUnit = 15.sp,
+    fontWeight: FontWeight = FontWeight.ExtraBold,
+    circleSize: Dp = 30.dp,
+    onGradient: Boolean = false,
+    circleBackground: Color? = null
+) {
+    val p = LocalPalette.current
+    val contentColor = color ?: if (onGradient) Color.White else p.primary
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .requiredSize(circleSize)
+                .clip(CircleShape)
+                .background(
+                    circleBackground
+                        ?: if (onGradient) Color.White.copy(alpha = 0.20f) else p.lavender
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = AppIcons.Plus, contentDescription = null,
+                tint = contentColor, modifier = Modifier.size(circleSize * 0.5f)
+            )
+        }
+        Spacer(Modifier.width(if (circleSize <= 22.dp) 6.dp else 11.dp))
+        Text(text, color = contentColor, fontSize = fontSize, fontWeight = fontWeight)
+    }
+}
+
+@Composable
+fun SectionTitle(
+    title: String, actionText: String? = null,
+    actionPlus: Boolean = false, onAction: (() -> Unit)? = null
+) {
     val p = LocalPalette.current
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -596,12 +667,26 @@ fun SectionTitle(title: String, actionText: String? = null, onAction: (() -> Uni
                 modifier = Modifier
                     .glassTint(p.primary, RoundedCornerShape(50), strength = 0.65f, flat = p.lavender)
                     .clickable { onAction() }
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .padding(
+                        start = if (actionPlus) 6.dp else 12.dp, end = 12.dp,
+                        top = if (actionPlus) 5.dp else 6.dp,
+                        bottom = if (actionPlus) 5.dp else 6.dp
+                    )
             ) {
-                Text(
-                    actionText, color = p.primary, fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                if (actionPlus) {
+                    PlusLabel(
+                        actionText, fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold, circleSize = 20.dp,
+                        circleBackground = Color.White.copy(
+                            alpha = if (p.isDark) 0.16f else 0.65f
+                        )
+                    )
+                } else {
+                    Text(
+                        actionText, color = p.primary, fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }
@@ -642,7 +727,7 @@ fun AvatarCircle(
         when {
             photo != null -> androidx.compose.foundation.Image(
                 bitmap = photo, contentDescription = null,
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
                 modifier = Modifier.size(size.dp)
             )
             option != null -> AvatarArtwork(option, size)
@@ -718,6 +803,7 @@ fun EmptyState(
     title: String,
     subtitle: String,
     ctaText: String? = null,
+    ctaPlus: Boolean = false,
     onCta: (() -> Unit)? = null
 ) {
     val p = LocalPalette.current
@@ -751,9 +837,22 @@ fun EmptyState(
                     .background(PrimaryGradient)
                     .border(1.dp, Color.White.copy(alpha = 0.40f), RoundedCornerShape(50))
                     .clickable { onCta() }
-                    .padding(horizontal = 20.dp, vertical = 10.dp)
+                    .padding(
+                        start = if (ctaPlus) 8.dp else 20.dp,
+                        end = if (ctaPlus) 18.dp else 20.dp,
+                        top = if (ctaPlus) 7.dp else 10.dp,
+                        bottom = if (ctaPlus) 7.dp else 10.dp
+                    )
             ) {
-                Text(ctaText, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                if (ctaPlus) {
+                    PlusLabel(
+                        ctaText, fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold, circleSize = 26.dp,
+                        onGradient = true
+                    )
+                } else {
+                    Text(ctaText, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
             }
         }
     }
@@ -765,7 +864,8 @@ fun GradientButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    icon: ImageVector? = null
+    icon: ImageVector? = null,
+    iconInCircle: Boolean = false
 ) {
     val p = LocalPalette.current
     Box(
@@ -806,11 +906,27 @@ fun GradientButton(
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
-                Icon(
-                    imageVector = icon, contentDescription = null, tint = Color.White,
-                    modifier = Modifier.size(19.dp)
-                )
-                Spacer(Modifier.width(8.dp))
+                if (iconInCircle) {
+                    Box(
+                        modifier = Modifier
+                            .requiredSize(28.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.20f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = icon, contentDescription = null,
+                            tint = Color.White, modifier = Modifier.size(14.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(11.dp))
+                } else {
+                    Icon(
+                        imageVector = icon, contentDescription = null, tint = Color.White,
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
             }
             Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
@@ -884,25 +1000,84 @@ fun AppTextField(
     )
 }
 
-/** Amount text field that shows thousand separators while typing. Value is digits-only. */
+/**
+ * Amount text field that shows thousand separators while typing. Value is digits-only.
+ *
+ * The field state is a [TextFieldValue] so the cursor survives reformatting:
+ * on every edit the selection is remapped by counting digits before it in the
+ * raw input and placing it after the same number of digits in the formatted
+ * text. That keeps the cursor put when a separator appears/disappears
+ * (e.g. typing the 4th digit turns "131" into "1.317" with the cursor still
+ * at the end) and when editing in the middle of the amount.
+ */
 @Composable
 fun AmountField(
     digits: String,
     onDigitsChange: (String) -> Unit,
     label: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    symbol: String = "Rp"
 ) {
     val p = LocalPalette.current
     val display = digits.toLongOrNull()?.let { formatNumber(it) } ?: ""
+    var fieldValue by remember {
+        mutableStateOf(TextFieldValue(display, TextRange(display.length)))
+    }
+    // Own edits already match [display]; a mismatch means the value changed
+    // externally (preset from scan/calculator, reset, another entry), so
+    // show the new amount with the cursor at the end.
+    val value = if (fieldValue.text == display) fieldValue
+        else TextFieldValue(display, TextRange(display.length))
     OutlinedTextField(
-        value = display,
+        value = value,
         onValueChange = { input ->
-            onDigitsChange(input.filter { it.isDigit() }.take(15).trimStart('0').ifEmpty {
-                if (input.any { it == '0' }) "0" else ""
-            })
+            if (input.text == value.text) {
+                // Selection-only change: keep the exact tapped position,
+                // including right after a thousand separator.
+                fieldValue = input
+            } else {
+                val cappedDigits = input.text.filter { it.isDigit() }.take(15)
+                val normalizedDigits = cappedDigits.trimStart('0').ifEmpty {
+                    if (cappedDigits.isNotEmpty()) "0" else ""
+                }
+                val formatted = if (normalizedDigits.isEmpty()) ""
+                    else formatNumber(normalizedDigits.toLong())
+                // Digits dropped from the front by trimStart('0') shift the
+                // digit index of the cursor; a lone retained "0" counts as
+                // the first typed zero so repeated zeros keep the cursor put.
+                val droppedLeadingDigits = cappedDigits.length - normalizedDigits.length
+                fun mappedOffset(position: Int): Int {
+                    val digitsBefore = input.text
+                        .take(position.coerceIn(0, input.text.length))
+                        .count { it.isDigit() }
+                    val normalizedDigitsBefore = if (normalizedDigits == "0") {
+                        minOf(digitsBefore, 1)
+                    } else {
+                        (digitsBefore - droppedLeadingDigits)
+                            .coerceIn(0, normalizedDigits.length)
+                    }
+                    if (normalizedDigitsBefore == 0) return 0
+                    var seenDigits = 0
+                    for ((index, ch) in formatted.withIndex()) {
+                        if (ch.isDigit()) {
+                            seenDigits++
+                            if (seenDigits == normalizedDigitsBefore) return index + 1
+                        }
+                    }
+                    return formatted.length
+                }
+                fieldValue = TextFieldValue(
+                    text = formatted,
+                    selection = TextRange(
+                        mappedOffset(input.selection.start),
+                        mappedOffset(input.selection.end)
+                    )
+                )
+                onDigitsChange(normalizedDigits)
+            }
         },
         label = { Text(label) },
-        prefix = { Text("Rp ", color = p.textSecondary, fontWeight = FontWeight.SemiBold) },
+        prefix = { Text("$symbol ", color = p.textSecondary, fontWeight = FontWeight.SemiBold) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = modifier.fillMaxWidth(),
@@ -947,32 +1122,401 @@ fun ChoiceChip(
     }
 }
 
+/**
+ * Day-of-month picker: one compact field row — big day number, "every day X"
+ * subtitle, calendar icon circle at the end. Tapping the field opens
+ * [DayOfMonthPickerSheet], the same bottom-sheet calendar style as the
+ * transaction form's [DatePickerSheet]. Shared by the bills form and the
+ * recurring edit sheet.
+ */
+@Composable
+fun DayOfMonthField(label: String, day: Int, onDayChange: (Int) -> Unit) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    val safeDay = day.coerceIn(1, 31)
+    var showSheet by remember { mutableStateOf(false) }
+    Column {
+        Text(
+            label, fontWeight = FontWeight.ExtraBold,
+            color = p.textPrimary, fontSize = 15.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(p.surfaceVariant)
+                .border(
+                    1.dp,
+                    if (showSheet) p.primary.copy(alpha = 0.55f) else p.border,
+                    RoundedCornerShape(18.dp)
+                )
+                .clickable { showSheet = true }
+                .semantics { contentDescription = "$label, ${s.everyDayOfMonth(safeDay)}" }
+                .padding(start = 16.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                safeDay.toString(), fontWeight = FontWeight.ExtraBold,
+                color = p.textPrimary, fontSize = 23.sp, maxLines = 1
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                s.everyDayOfMonth(safeDay), color = p.textSecondary,
+                fontSize = 13.5.sp, maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(10.dp))
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(p.lavender),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = AppIcons.Calendar, contentDescription = null,
+                    tint = p.primary, modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+    }
+    if (showSheet) {
+        DayOfMonthPickerSheet(
+            title = label,
+            initialDay = safeDay,
+            onDismiss = { showSheet = false },
+            onSelect = {
+                onDayChange(it.coerceIn(1, 31))
+                showSheet = false
+            }
+        )
+    }
+}
+
+/**
+ * Day-of-month bottom sheet matching [DatePickerSheet]: SheetHeader with the
+ * live "every day X" subtitle, a 1-31 calendar-style grid (7 columns, cells
+ * 44dp radius 13dp, selected gradient), Batal/Pilih buttons. No month
+ * navigation — the value is a day of every month, clamped 1-31 by callers'
+ * existing logic. Rows use Start/End layout only, so the grid mirrors
+ * cleanly under RTL.
+ */
+@Composable
+private fun DayOfMonthPickerSheet(
+    title: String,
+    initialDay: Int,
+    onDismiss: () -> Unit,
+    onSelect: (Int) -> Unit
+) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    var selected by remember { mutableStateOf(initialDay.coerceIn(1, 31)) }
+    AppBottomSheet(onDismiss = onDismiss) {
+        SheetHeader(
+            icon = AppIcons.Calendar,
+            title = title,
+            subtitle = s.everyDayOfMonth(selected)
+        )
+        Spacer(Modifier.height(18.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            for (week in (1..31).chunked(7)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (d in week) {
+                        val isSelected = selected == d
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .then(
+                                    if (isSelected) Modifier.background(PrimaryGradient)
+                                    else Modifier
+                                )
+                                .clickable { selected = d }
+                                .semantics {
+                                    contentDescription = s.everyDayOfMonth(d)
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                d.toString(),
+                                color = if (isSelected) Color.White else p.textPrimary,
+                                fontWeight = if (isSelected) {
+                                    FontWeight.ExtraBold
+                                } else {
+                                    FontWeight.SemiBold
+                                },
+                                fontSize = 14.sp, maxLines = 1
+                            )
+                        }
+                    }
+                    repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        SheetActionButtons(
+            cancelLabel = s.cancel,
+            confirmLabel = s.select,
+            onCancel = onDismiss,
+            onConfirm = { onSelect(selected) }
+        )
+    }
+}
+
+/**
+ * Custom date picker bottom sheet (replaces Material DatePickerDialog so it
+ * matches the language / wallet / bills sheets): SheetHeader with the live
+ * selected date, month navigation with mirroring chevrons, weekday row and
+ * a real calendar grid for the displayed month. Week starts on the app
+ * locale's first day; month/weekday names follow the app language. Rows use
+ * Start/End layout only, so the grid mirrors cleanly under RTL.
+ *
+ * [initialDate] null (goal deadline) preselects [fallbackDate] like the old
+ * Material picker did; [clearLabel] adds a chip that clears the selection
+ * back to null, confirmed with the Pilih button. [showQuickChips] adds
+ * Hari ini / Kemarin shortcuts (transaction form).
+ */
+@Composable
+fun DatePickerSheet(
+    title: String,
+    initialDate: LocalDate?,
+    fallbackDate: LocalDate,
+    showQuickChips: Boolean = false,
+    clearLabel: String? = null,
+    onDismiss: () -> Unit,
+    onSelect: (LocalDate?) -> Unit
+) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    val today = remember { LocalDate.now() }
+    var selected by remember { mutableStateOf<LocalDate?>(initialDate ?: fallbackDate) }
+    var displayedMonth by remember {
+        mutableStateOf(YearMonth.from(initialDate ?: fallbackDate))
+    }
+    val firstDayOfWeek = remember(s.locale) { WeekFields.of(s.locale).firstDayOfWeek }
+    val weekdays = remember(firstDayOfWeek) {
+        (0..6).map { firstDayOfWeek.plus(it.toLong()) }
+    }
+    // Narrow single-letter names where short names are long (ar/ja/zh).
+    val weekdayStyle = if (s.locale.language in listOf("ar", "ja", "zh")) {
+        JavaTextStyle.NARROW
+    } else {
+        JavaTextStyle.SHORT
+    }
+    val firstOfMonth = displayedMonth.atDay(1)
+    val leadingDays = (firstOfMonth.dayOfWeek.value - firstDayOfWeek.value + 7) % 7
+    val gridStart = firstOfMonth.minusDays(leadingDays.toLong())
+
+    AppBottomSheet(onDismiss = onDismiss) {
+        SheetHeader(
+            icon = AppIcons.Calendar,
+            title = title,
+            subtitle = selected?.let { formatWeekdayDate(it, s.locale) }
+                ?: clearLabel ?: formatMonth(displayedMonth, s.locale)
+        )
+        Spacer(Modifier.height(18.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(p.surfaceVariant)
+                    .border(1.dp, p.border, CircleShape)
+                    .clickable { displayedMonth = displayedMonth.minusMonths(1) }
+                    .semantics {
+                        contentDescription =
+                            formatMonth(displayedMonth.minusMonths(1), s.locale)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = AppIcons.ChevronLeft, contentDescription = null,
+                    tint = p.primary, modifier = Modifier.size(22.dp)
+                )
+            }
+            Text(
+                formatMonth(displayedMonth, s.locale),
+                fontWeight = FontWeight.ExtraBold, fontSize = 17.sp,
+                color = p.textPrimary, textAlign = TextAlign.Center,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(p.surfaceVariant)
+                    .border(1.dp, p.border, CircleShape)
+                    .clickable { displayedMonth = displayedMonth.plusMonths(1) }
+                    .semantics {
+                        contentDescription =
+                            formatMonth(displayedMonth.plusMonths(1), s.locale)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = AppIcons.ChevronRight, contentDescription = null,
+                    tint = p.primary, modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (weekday in weekdays) {
+                Text(
+                    weekday.getDisplayName(weekdayStyle, s.locale),
+                    color = p.textMuted, fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            for (week in 0..5) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (dayIndex in 0..6) {
+                        val cellDate = gridStart.plusDays((week * 7 + dayIndex).toLong())
+                        val inMonth = YearMonth.from(cellDate) == displayedMonth
+                        val isSelected = selected == cellDate
+                        val isToday = cellDate == today
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .then(
+                                    when {
+                                        isSelected -> Modifier.background(PrimaryGradient)
+                                        isToday -> Modifier
+                                            .background(p.lavender)
+                                            .border(
+                                                1.dp, p.primary.copy(alpha = 0.55f),
+                                                RoundedCornerShape(13.dp)
+                                            )
+                                        else -> Modifier
+                                    }
+                                )
+                                .then(
+                                    if (inMonth) {
+                                        Modifier.clickable { selected = cellDate }
+                                    } else Modifier
+                                )
+                                .semantics {
+                                    contentDescription = formatDate(cellDate, s.locale)
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    cellDate.dayOfMonth.toString(),
+                                    color = when {
+                                        isSelected -> Color.White
+                                        inMonth -> p.textPrimary
+                                        else -> p.textMuted.copy(alpha = 0.45f)
+                                    },
+                                    fontWeight = if (isSelected || isToday) {
+                                        FontWeight.ExtraBold
+                                    } else {
+                                        FontWeight.SemiBold
+                                    },
+                                    fontSize = 14.sp, maxLines = 1
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(5.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            when {
+                                                isToday && isSelected -> Color.White
+                                                isToday -> p.primary
+                                                else -> Color.Transparent
+                                            }
+                                        )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (showQuickChips || clearLabel != null) {
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (showQuickChips) {
+                    ChoiceChip(s.today, selected == today) {
+                        selected = today
+                        displayedMonth = YearMonth.from(today)
+                    }
+                    ChoiceChip(s.yesterday, selected == today.minusDays(1)) {
+                        selected = today.minusDays(1)
+                        displayedMonth = YearMonth.from(today.minusDays(1))
+                    }
+                }
+                if (clearLabel != null) {
+                    ChoiceChip(clearLabel, selected == null) { selected = null }
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        SheetActionButtons(
+            cancelLabel = s.cancel,
+            confirmLabel = s.select,
+            onCancel = onDismiss,
+            onConfirm = { onSelect(selected) }
+        )
+    }
+}
+
 @Composable
 fun QuickAction(
     icon: ImageVector,
     label: String,
     background: Color,
     tint: Color = PrimaryIndigo,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 26.dp,
     onClick: () -> Unit
 ) {
     val p = LocalPalette.current
     Column(
-        modifier = Modifier.clickable { onClick() }.padding(vertical = 4.dp),
+        modifier = modifier.clickable { onClick() }
+            .padding(horizontal = 6.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
-                .size(58.dp)
+                .requiredSize(58.dp)
                 .glassTint(background, RoundedCornerShape(50), strength = 3.4f, flat = background),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon, contentDescription = null, tint = tint,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.requiredSize(iconSize)
             )
         }
         Spacer(Modifier.height(6.dp))
-        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+        Text(
+            label, color = p.textPrimary, fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
@@ -1215,11 +1759,17 @@ val CategoryIconChoices = listOf(
 @Composable
 fun IconPicker(selected: String, choices: List<String>, onSelect: (String) -> Unit) {
     val p = LocalPalette.current
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // 8 x 42dp + spacing is wider than a dialog, so the row must scroll:
+    // in a plain Row the last item gets squeezed into an oval. requiredSize
+    // keeps every selection circle exactly round regardless of constraints.
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.horizontalScroll(rememberScrollState())
+    ) {
         for (icon in choices.take(8)) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .requiredSize(42.dp)
                     .clip(CircleShape)
                     .background(
                         Brush.linearGradient(
@@ -1253,6 +1803,326 @@ fun IconPicker(selected: String, choices: List<String>, onSelect: (String) -> Un
                     Text(icon, fontSize = 18.sp)
                 }
             }
+        }
+    }
+}
+
+
+// ---------------- shared bottom-sheet scaffolding ----------------
+
+/**
+ * Established sheet style (language / export / wallet / bills sheets):
+ * skip-partially-expanded ModalBottomSheet, 28dp top corners, 44x5dp grab
+ * handle, 20dp horizontal padding, navigation-bar + IME padding. Content
+ * is a Column; callers add SheetHeader, a scrollable form column,
+ * optional SheetDeleteSection, then SheetActionButtons.
+ */
+
+/**
+ * Hard cap for any bottom sheet: 92% of screen height. Sheet form columns
+ * use Modifier.weight(1f, fill = false) + verticalScroll inside a column
+ * capped at this height, so header, delete section and action buttons
+ * always stay on screen and only the form scrolls (also with keyboard).
+ */
+@Composable
+fun sheetMaxHeight(): Dp =
+    (LocalConfiguration.current.screenHeightDp * 0.92f).dp
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppBottomSheet(
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val p = LocalPalette.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = p.surface,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp)
+                    .size(width = 44.dp, height = 5.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(p.textMuted.copy(alpha = 0.45f))
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = sheetMaxHeight())
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 20.dp)
+                .padding(top = 14.dp, bottom = 24.dp),
+            content = content
+        )
+    }
+}
+
+/** Sheet header: 52dp preview circle + ExtraBold title + subtitle. */
+@Composable
+fun SheetHeader(
+    title: String,
+    subtitle: String,
+    previewBackground: Color? = null,
+    preview: @Composable () -> Unit
+) {
+    val p = LocalPalette.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .clip(CircleShape)
+                .background(previewBackground ?: p.lavender),
+            contentAlignment = Alignment.Center
+        ) { preview() }
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
+                color = p.textPrimary, maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                subtitle, color = p.textSecondary, fontSize = 13.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/** Sheet header with a vector icon in the preview circle. */
+@Composable
+fun SheetHeader(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    iconTint: Color? = null,
+    previewBackground: Color? = null
+) {
+    val p = LocalPalette.current
+    SheetHeader(title = title, subtitle = subtitle, previewBackground = previewBackground) {
+        Icon(
+            imageVector = icon, contentDescription = null,
+            tint = iconTint ?: p.primary, modifier = Modifier.size(26.dp)
+        )
+    }
+}
+
+/**
+ * Batal / Simpan row: cancel surfaceVariant+border weight 1, confirm
+ * gradient (or solid danger for destructive confirms) weight 1.4.
+ */
+@Composable
+fun SheetActionButtons(
+    cancelLabel: String,
+    confirmLabel: String,
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit,
+    confirmDanger: Boolean = false
+) {
+    val p = LocalPalette.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(11.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(16.dp))
+                .background(p.surfaceVariant)
+                .border(1.dp, p.border, RoundedCornerShape(16.dp))
+                .clickable { onCancel() }
+                .padding(vertical = 15.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                cancelLabel, color = p.textPrimary,
+                fontWeight = FontWeight.ExtraBold, fontSize = 15.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+        Box(
+            modifier = Modifier
+                .weight(1.4f)
+                .clip(RoundedCornerShape(16.dp))
+                .then(
+                    if (confirmDanger) Modifier.background(p.danger)
+                    else Modifier.background(PrimaryGradient)
+                )
+                .clickable { onConfirm() }
+                .padding(vertical = 15.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                confirmLabel, color = Color.White,
+                fontWeight = FontWeight.ExtraBold, fontSize = 15.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/**
+ * Emphasized delete, same as wallet/bills sheets: divider, then a
+ * full-width soft-red card with trash icon; tapping swaps the card to
+ * an inline confirmation (cancel / yes-delete side by side).
+ */
+@Composable
+fun SheetDeleteSection(
+    label: String,
+    confirmText: String,
+    cancelLabel: String,
+    confirmLabel: String,
+    confirming: Boolean,
+    onRequest: () -> Unit,
+    onCancelConfirm: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val p = LocalPalette.current
+    Spacer(Modifier.height(18.dp))
+    HorizontalDivider(color = p.border.copy(alpha = 0.7f))
+    Spacer(Modifier.height(14.dp))
+    if (!confirming) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(p.dangerSoft)
+                .border(1.dp, p.danger.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                .clickable { onRequest() }
+                .padding(vertical = 15.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = AppIcons.Trash, contentDescription = null,
+                    tint = p.danger, modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(9.dp))
+                Text(
+                    label, color = p.danger,
+                    fontWeight = FontWeight.ExtraBold, fontSize = 15.sp
+                )
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(p.dangerSoft)
+                .border(1.dp, p.danger.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                .padding(16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = AppIcons.Trash, contentDescription = null,
+                    tint = p.danger, modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(9.dp))
+                Text(
+                    label, color = p.danger,
+                    fontWeight = FontWeight.ExtraBold, fontSize = 15.sp
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                confirmText, fontSize = 13.sp, lineHeight = 18.sp,
+                color = p.textPrimary
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = onCancelConfirm,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f)
+                ) { Text(cancelLabel) }
+                Button(
+                    onClick = onConfirm,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = p.danger),
+                    modifier = Modifier.weight(1f)
+                ) { Text(confirmLabel) }
+            }
+        }
+    }
+}
+
+/**
+ * Picker option card (language/export style): tinted tile, bold title,
+ * optional subtitle, check circle when selected, chevron otherwise.
+ * Start/End layout only, so rows mirror cleanly under RTL.
+ */
+@Composable
+fun SheetPickerCard(
+    title: String,
+    subtitle: String? = null,
+    selected: Boolean = false,
+    compact: Boolean = false,
+    onClick: () -> Unit,
+    tile: @Composable () -> Unit
+) {
+    val p = LocalPalette.current
+    val radius = if (compact) 18.dp else 20.dp
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(radius))
+            .background(if (selected) p.lavender else p.surfaceVariant)
+            .border(
+                if (selected) 1.5.dp else 1.dp,
+                if (selected) p.primary else p.border,
+                RoundedCornerShape(radius)
+            )
+            .clickable { onClick() }
+            .padding(
+                horizontal = if (compact) 12.dp else 14.dp,
+                vertical = if (compact) 10.dp else 14.dp
+            ),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        tile()
+        Spacer(Modifier.width(if (compact) 12.dp else 14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title, fontWeight = FontWeight.ExtraBold,
+                color = p.textPrimary, fontSize = if (compact) 15.sp else 16.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            if (subtitle != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    subtitle, color = p.textSecondary, fontSize = 13.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(p.primary),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = AppIcons.Check, contentDescription = null,
+                    tint = Color.White, modifier = Modifier.size(16.dp)
+                )
+            }
+        } else {
+            Icon(
+                imageVector = AppIcons.ChevronRight, contentDescription = null,
+                tint = p.textMuted,
+                modifier = Modifier.size(if (compact) 18.dp else 20.dp)
+            )
         }
     }
 }

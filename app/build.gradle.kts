@@ -15,14 +15,14 @@ android {
         applicationId = "tech.minaverse.uangku"
         minSdk = 34
         targetSdk = 37
-        versionCode = 9
-        // ARM devices only: drop x86/x86_64
+        versionCode = 17
+        // Stable variant: ARM devices only, drop x86/x86_64
         // emulator native libs (ML Kit) to shrink the APK.
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
         resConfigs("id", "en")
-        versionName = "1.0.0"
+        versionName = "1.4.0"
     }
     buildTypes {
         release {
@@ -33,6 +33,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+        debug {
+            // Stable applicationId.
+            applicationIdSuffix = ""
         }
     }
     compileOptions {

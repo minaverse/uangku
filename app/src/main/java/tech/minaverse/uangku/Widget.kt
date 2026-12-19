@@ -69,15 +69,22 @@ class UangKuWidgetProvider : AppWidgetProvider() {
                     BalanceCardTheme.SUNSET -> R.drawable.widget_bg_sunset
                     BalanceCardTheme.ROSE -> R.drawable.widget_bg_rose
                     BalanceCardTheme.MIDNIGHT -> R.drawable.widget_bg_midnight
+                    // Illustrated themes fall back to their
+                    // gradient colors on the widget (no artwork).
+                    BalanceCardTheme.FOREST -> R.drawable.widget_bg_forest
+                    BalanceCardTheme.BEACH -> R.drawable.widget_bg_beach
+                    BalanceCardTheme.SAKURA -> R.drawable.widget_bg_sakura
+                    BalanceCardTheme.NINJA -> R.drawable.widget_bg_ninja
+                    BalanceCardTheme.CAR -> R.drawable.widget_bg_car
+                    BalanceCardTheme.ROBOT -> R.drawable.widget_bg_robot
                     // Widget always stays on a gradient theme.
                     BalanceCardTheme.CUSTOM -> R.drawable.widget_bg
                 }
-                val english = snap.language == AppLanguage.EN
-                val locale = if (english) Locale.ENGLISH else idLocale
-                balanceLabel = if (english) "Total Balance" else "Total Saldo"
-                incomeLabel = if (english) "↓ Income" else "↓ Pemasukan"
-                expenseLabel = if (english) "↑ Expenses" else "↑ Pengeluaran"
-                dateText = formatWeekdayDate(LocalDate.now(), locale)
+                val strings = stringsFor(snap.language)
+                balanceLabel = strings.totalBalance
+                incomeLabel = "↓ " + strings.income
+                expenseLabel = "↑ " + strings.expense
+                dateText = formatWeekdayDate(LocalDate.now(), strings.locale)
 
                 // Same calculation as Home: current month income/expense,
                 // transfers excluded, net = income - expense.
@@ -91,7 +98,7 @@ class UangKuWidgetProvider : AppWidgetProvider() {
                     .filter { it.type == TxType.EXPENSE }
                     .sumOf { it.amount }
                 val monthNet = monthIncome - monthExpense
-                val thisMonth = if (english) "this month" else "bulan ini"
+                val thisMonth = strings.thisMonth
 
                 if (snap.hideBalanceDefault) {
                     balanceText = "Rp ••••••"

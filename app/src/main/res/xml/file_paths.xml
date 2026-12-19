@@ -3,6 +3,9 @@
     <cache-path
         name="receipts"
         path="receipts/" />
+    <cache-path
+        name="reports"
+        path="reports/" />
     <files-path
         name="files"
         path="." />

@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- Full offline: sengaja TANPA izin INTERNET. Baris remove di bawah
-         memastikan izin jaringan dari library (mis. ML Kit) ikut terbuang
-         saat manifest merging. -->
-    <uses-permission
-        android:name="android.permission.INTERNET"
-        tools:node="remove" />
+    <!-- Online hanya untuk cek update GitHub dan kurs mata uang, manual
+         saat pengguna membuka Tentang UangKu / menekan Perbarui Kurs.
+         Data keuangan tetap lokal dan tidak pernah dikirim. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission
         android:name="android.permission.ACCESS_NETWORK_STATE"
         tools:node="remove" />
@@ -27,6 +25,8 @@
         android:name="android.hardware.camera"
         android:required="false" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-feature android:name="android.hardware.fingerprint" android:required="false" />
     <application
         android:allowBackup="true"
         android:label="UangKu"
@@ -61,12 +61,17 @@
             android:exported="false" />
 
         <receiver
+            android:name=".BillReminderReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
 
         <provider
             android:name="androidx.core.content.FileProvider"

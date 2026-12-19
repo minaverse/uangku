@@ -1,4 +1,4 @@
-# UangKu R8 keep rules.
+# UangKu Dev (local) R8 keep rules.
 # ML Kit bundled text recognition uses reflection/JNI; its consumer rules
 # cover most, these are belt-and-braces for the OCR path.
 -keep class com.google.mlkit.** { *; }

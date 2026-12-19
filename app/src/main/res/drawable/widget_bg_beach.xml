@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Total Saldo card theme "beach" gradient fallback (mirrors BalanceCardTheme in Theme.kt; widget draws no artwork). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="135"
+        android:centerColor="#0369A1"
+        android:endColor="#0EA5E9"
+        android:startColor="#082F49"
+        android:type="linear" />
+    <corners android:radius="24dp" />
+</shape>

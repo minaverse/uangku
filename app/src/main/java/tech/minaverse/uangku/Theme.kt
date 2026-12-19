@@ -4,7 +4,23 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-enum class AppLanguage { ID, EN }
+enum class AppLanguage(val code: String, val nativeName: String) {
+    ID("id", "Bahasa Indonesia"),
+    EN("en", "English"),
+    JA("ja", "日本語"),
+    ZH("zh", "中文（简体）"),
+    AR("ar", "العربية"),
+    PT("pt", "Português"),
+    ES("es", "Español"),
+    JV("jv", "Basa Jawa");
+
+    val isRtl: Boolean get() = this == AR
+
+    companion object {
+        fun fromCode(code: String?): AppLanguage =
+            entries.firstOrNull { it.code == code } ?: ID
+    }
+}
 
 enum class ThemeMode { LIGHT, DARK, SYSTEM }
 
@@ -40,6 +56,33 @@ enum class BalanceCardTheme(val metaValue: String, val colors: List<Color>) {
         "midnight",
         listOf(Color(0xFF111827), Color(0xFF1F2937), Color(0xFF3730A3))
     ),
+    // Illustrated themes: same gradient card, plus vector artwork
+    // drawn by CardThemeArt (CardArt.kt) over the gradient. Colors
+    // mirror the approved tema-kartu-grafis mockup.
+    FOREST(
+        "forest",
+        listOf(Color(0xFF052E16), Color(0xFF14532D), Color(0xFF166534))
+    ),
+    BEACH(
+        "beach",
+        listOf(Color(0xFF082F49), Color(0xFF0369A1), Color(0xFF0EA5E9))
+    ),
+    SAKURA(
+        "sakura",
+        listOf(Color(0xFF500724), Color(0xFF9D174D), Color(0xFFEC4899))
+    ),
+    NINJA(
+        "ninja",
+        listOf(Color(0xFF030712), Color(0xFF111827), Color(0xFF374151))
+    ),
+    CAR(
+        "car",
+        listOf(Color(0xFF450A0A), Color(0xFF991B1B), Color(0xFFDC2626))
+    ),
+    ROBOT(
+        "robot",
+        listOf(Color(0xFF020617), Color(0xFF0F172A), Color(0xFF155E75))
+    ),
     // Custom wallpaper photo (filesDir/card_wallpaper.jpg) overlaid on
     // Home; colors are the Indigo fallback used for the card shadow and
     // the home-screen widget, which always stays on a gradient theme.
@@ -49,6 +92,11 @@ enum class BalanceCardTheme(val metaValue: String, val colors: List<Color>) {
     );
 
     val brush: Brush get() = Brush.linearGradient(colors)
+
+    /** True for the illustrated themes drawn by CardThemeArt. */
+    val hasArt: Boolean
+        get() = this == FOREST || this == BEACH || this == SAKURA ||
+            this == NINJA || this == CAR || this == ROBOT
 
     companion object {
         fun fromMeta(value: String?): BalanceCardTheme =

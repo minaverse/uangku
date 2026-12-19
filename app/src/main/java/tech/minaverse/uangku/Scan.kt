@@ -123,10 +123,21 @@ object ScanIcons {
 
 // ---------------- receipt parsing ----------------
 
-private data class ReceiptAmount(val amount: Long, val rank: Int)
+private data class ReceiptAmount(
+    val amount: Long,
+    val rank: Int,
+    val hasRp: Boolean,
+    val lineHeight: Int = 0
+)
 
+/** One OCR line plus its bounding-box height (0 when unknown). */
+private data class ReceiptLine(val text: String, val height: Int = 0)
+
+// Boundaries reject digit runs glued to letters, so reference codes like
+// "341394A2B905" never yield a 341394 "amount". A real amount stands alone
+// or carries an Rp prefix: "Rp25.000", "Rp 25.000", "25.000".
 private val ReceiptAmountRegex = Regex(
-    """(?i)(?<!\d)(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{4,7})(?!\d)(?:\s*,-)?"""
+    """(?i)(?<![A-Za-z0-9])(rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{4,7})(?![A-Za-z0-9])(?:\s*,-)?"""
 )
 
 private fun parseReceiptNumber(token: String): Long? {
@@ -169,26 +180,35 @@ private fun isExcludedReceiptLine(lowerLine: String): Boolean {
         "changes", "change", "kembali", "kembalian",
         "item sold", "total item", "total qty", "qty", "# item",
         "telp", "telepon", "phone", "wa business", "whatsapp",
-        "npwp", "tanggal", "date", "antrian", "queue"
+        "npwp", "tanggal", "date", "antrian", "queue",
+        "referensi", "reference", "no. transaksi", "no transaksi",
+        "id transaksi", "transaction id", "kode transaksi", "ref:"
     )
     if (keywords.any { it in lowerLine }) return true
     if (ReceiptPhoneRegex.containsMatchIn(lowerLine)) return true
     // Date/time header lines, unless they also carry a total.
-    if (ReceiptDateRegex.containsMatchIn(lowerLine) &&
+    if ((ReceiptDateRegex.containsMatchIn(lowerLine) ||
+            ReceiptTimeRegex.containsMatchIn(lowerLine)) &&
         receiptLineRank(lowerLine) == 0
     ) return true
     return false
 }
 
-private fun receiptAmountsIn(line: String): List<Long> {
-    val amounts = mutableListOf<Long>()
+private val ReceiptTimeRegex = Regex("""\b\d{1,2}:\d{2}(:\d{2})?\b""")
+private val ReceiptMobileRegex = Regex("""(?<!\d)(?:\+?62|0)8\d{7,11}(?!\d)""")
+
+private fun receiptAmountsIn(line: String): List<Pair<Long, Boolean>> {
+    // Times and mobile numbers on the line are not amounts; amounts on
+    // other lines of the same receipt are unaffected.
+    if (ReceiptMobileRegex.containsMatchIn(line)) return emptyList()
+    val amounts = mutableListOf<Pair<Long, Boolean>>()
     for (match in ReceiptAmountRegex.findAll(line)) {
-        val token = match.groupValues[1]
+        val token = match.groupValues[2]
         val amount = parseReceiptNumber(token) ?: continue
         if (amount < 500L) continue
         // A bare 4-digit year (no separator) is not an amount.
         if (token.length == 4 && amount in 1900L..2099L) continue
-        amounts.add(amount)
+        amounts.add(amount to match.groupValues[1].isNotEmpty())
     }
     return amounts
 }
@@ -196,8 +216,37 @@ private fun receiptAmountsIn(line: String): List<Long> {
 private fun cleanMerchantLine(line: String): String =
     line.trim().trimStart { !it.isLetter() }.trim()
 
+private val GenericReceiptTitles = listOf(
+    "pembayaran qris", "pembayaran", "payment", "detail transaksi",
+    "transaksi berhasil", "pembayaran berhasil", "bukti pembayaran",
+    "bukti transaksi", "struk pembayaran", "qris payment"
+)
+
 private fun receiptMerchant(lines: List<String>): String {
-    val head = lines.take(8).map { cleanMerchantLine(it) }.filter { it.isNotEmpty() }
+    val head = lines.take(10).map { cleanMerchantLine(it) }.filter { it.isNotEmpty() }
+    // Bank/e-wallet payment screens: a generic title ("Pembayaran QRIS")
+    // sits above the real merchant, which may wrap over two lines before
+    // the reference code / Rp amount. Join those merchant lines.
+    val titleIndex = head.indexOfFirst { it.lowercase() in GenericReceiptTitles }
+    if (titleIndex >= 0) {
+        val parts = mutableListOf<String>()
+        for (line in head.drop(titleIndex + 1)) {
+            val lower = line.lowercase()
+            if (parts.size >= 2) break
+            if (receiptAmountsIn(line).isNotEmpty()) break
+            if (line.count { it.isLetter() } < 3) break
+            if (line.count { it.isDigit() } > line.count { it.isLetter() }) break
+            // Reference codes survive cleanMerchantLine as e.g. "A2B905":
+            // a spaceless letter+digit mix is a code, not a merchant line.
+            if (' ' !in line && line.any { it.isDigit() } &&
+                line.count { it.isLetter() } <= line.count { it.isDigit() } + 2
+            ) break
+            if (lower in GenericReceiptTitles) break
+            if ("detail transaksi" in lower || "tanggal" in lower) break
+            parts.add(line)
+        }
+        if (parts.isNotEmpty()) return parts.joinToString(" ").take(64)
+    }
     val storeHints = listOf(
         "mart", "store", "shop", "toko", "minimarket", "supermarket",
         "swalayan", "resto", "cafe", "warung", "kedai", "apotek",
@@ -212,7 +261,7 @@ private fun receiptMerchant(lines: List<String>): String {
     }
     val skip = listOf(
         "store", "cashier", "kasir", "receipt", "struk", "sales",
-        "tanggal", "date", "telp", "npwp", "jalan", "jl.", "no.", "pt "
+        "tanggal", "date", "telp", "npwp"
     )
     for (line in head) {
         val lower = line.lowercase()
@@ -221,7 +270,13 @@ private fun receiptMerchant(lines: List<String>): String {
         if (letters < 3) continue
         if (digits > letters / 2) continue
         if (":" in line) continue
+        if (lower in GenericReceiptTitles) continue
         if (skip.any { it in lower }) continue
+        // Address lines start with Jalan/Jl.; a merchant name that merely
+        // contains "Jl." later ("TOKO A, JL.MERDEKA") is still a merchant.
+        if (lower.startsWith("jalan ") || lower.startsWith("jl.") ||
+            lower.startsWith("jl ") || lower.startsWith("no.")
+        ) continue
         if (ReceiptDateRegex.containsMatchIn(line)) continue
         return line.take(48)
     }
@@ -229,16 +284,33 @@ private fun receiptMerchant(lines: List<String>): String {
 }
 
 /**
- * Extracts (total amount, merchant) from OCR text, or null when no plausible
- * amount is found. Strong priority to amounts on TOTAL / TOTAL PAID /
- * GRAND TOTAL / JUMLAH BAYAR lines; tax (DPP/PPN/PB1), change, item-count,
- * phone and long reference-number lines are excluded.
+ * Extracts (total amount, merchant) from OCR lines, or null when no
+ * plausible amount is found.
+ *
+ * Scoring, strongest first: keyword rank (TOTAL / TOTAL PAID / GRAND TOTAL
+ * / JUMLAH BAYAR lines), then an explicit Rp prefix, then font prominence
+ * (OCR line height), then the amount itself. An Rp amount therefore beats
+ * a larger bare number, while a bare TOTAL still beats Rp item prices.
+ * Tax (DPP/PPN/PB1), change, item-count, phone, date/time and reference
+ * lines are excluded, and digit runs inside alphanumeric codes never
+ * count as amounts.
+ *
+ * Synthetic checks:
+ * - "Pembayaran QRIS / TOKO CONTOH, JL.MERDEKA / 341394A2B905 / Rp25.000"
+ *   -> 25000 / "TOKO CONTOH, JL.MERDEKA" (reference digits rejected)
+ * - FamilyMart receipt, TOTAL 140.200 with DPP/PPN lines below
+ *   -> 140200 / "FamilyMart"
+ * - "TOTAL Rp 75.500" -> 75500; bare "15.500" next to "999999" item code
+ *   line "Kode 999999X" -> 15500
  */
-private fun parseReceiptText(text: String): Pair<Long, String>? {
-    val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+private fun parseReceiptLines(ocrLines: List<ReceiptLine>): Pair<Long, String>? {
+    val lines = ocrLines
+        .map { ReceiptLine(it.text.trim(), it.height) }
+        .filter { it.text.isNotEmpty() }
     if (lines.isEmpty()) return null
     val candidates = mutableListOf<ReceiptAmount>()
-    for ((index, line) in lines.withIndex()) {
+    for ((index, ocrLine) in lines.withIndex()) {
+        val line = ocrLine.text
         val lower = line.lowercase()
         if (isExcludedReceiptLine(lower)) continue
         val rank = receiptLineRank(lower)
@@ -246,22 +318,38 @@ private fun parseReceiptText(text: String): Pair<Long, String>? {
         if (amounts.isEmpty() && rank >= 4) {
             // OCR sometimes splits "TOTAL" and its amount onto two lines.
             val next = lines.getOrNull(index + 1) ?: continue
-            if (!isExcludedReceiptLine(next.lowercase())) {
-                receiptAmountsIn(next).forEach { candidates.add(ReceiptAmount(it, rank)) }
+            if (!isExcludedReceiptLine(next.text.lowercase())) {
+                receiptAmountsIn(next.text).forEach { (amount, hasRp) ->
+                    candidates.add(ReceiptAmount(amount, rank, hasRp, next.height))
+                }
             }
             continue
         }
-        amounts.forEach { candidates.add(ReceiptAmount(it, rank)) }
+        amounts.forEach { (amount, hasRp) ->
+            candidates.add(ReceiptAmount(amount, rank, hasRp, ocrLine.height))
+        }
     }
     if (candidates.isEmpty()) return null
-    val preferred = candidates.filter { it.rank > 0 }
-    val chosen = if (preferred.isNotEmpty()) {
-        val bestRank = preferred.maxOf { it.rank }
-        preferred.filter { it.rank == bestRank }.maxOf { it.amount }
-    } else {
-        candidates.maxOf { it.amount }
+    // Font prominence relative to the typical candidate line height.
+    val heights = candidates.map { it.lineHeight }.filter { it > 0 }.sorted()
+    val medianHeight = if (heights.isEmpty()) 0 else heights[heights.size / 2]
+    fun score(candidate: ReceiptAmount): Int {
+        val prominence = when {
+            medianHeight <= 0 || candidate.lineHeight <= 0 -> 0
+            candidate.lineHeight >= medianHeight * 1.8 -> 4
+            candidate.lineHeight >= medianHeight * 1.4 -> 3
+            candidate.lineHeight >= medianHeight * 1.15 -> 2
+            else -> 0
+        }
+        return candidate.rank * 10 + (if (candidate.hasRp) 6 else 0) + prominence
     }
-    return chosen to receiptMerchant(lines)
+    val chosen = candidates.maxWithOrNull(
+        compareBy<ReceiptAmount> { score(it) }
+            .thenBy { it.hasRp }
+            .thenBy { it.lineHeight }
+            .thenBy { it.amount }
+    ) ?: return null
+    return chosen.amount to receiptMerchant(lines.map { it.text })
 }
 
 // ---------------- scan screen ----------------
@@ -311,7 +399,14 @@ fun ScanScreen(
         foundAmount = null
         recognizer.process(image)
             .addOnSuccessListener { result ->
-                val parsed = parseReceiptText(result.text)
+                // Keep OCR line heights: on payment screens the real
+                // amount is the biggest text, reference codes are small.
+                val ocrLines = result.textBlocks.flatMap { block ->
+                    block.lines.map { line ->
+                        ReceiptLine(line.text, line.boundingBox?.height() ?: 0)
+                    }
+                }.ifEmpty { result.text.lines().map { ReceiptLine(it) } }
+                val parsed = parseReceiptLines(ocrLines)
                 if (parsed == null) {
                     failed = true
                 } else {
