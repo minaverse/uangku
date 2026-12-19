@@ -54,7 +54,7 @@ UangKu adalah money tracker offline tanpa login. Semua data tersimpan lokal di H
 
 Unduh APK terbaru dari halaman Release:
 
-**[Download UangKu v1.2.0](https://github.com/minaverse/uangku/releases/latest)**
+[![Download UangKu Stable](docs/button-stable.png)](https://github.com/minaverse/uangku/releases/tag/v1.2.0)
 
 Syarat: **Android 14 ke atas**. Ukuran APK sekitar 24 MB. Install langsung menimpa versi sebelumnya, data tetap aman.
 
@@ -62,7 +62,7 @@ Syarat: **Android 14 ke atas**. Ukuran APK sekitar 24 MB. Install langsung menim
 
 Versi canary adalah build prerelease untuk mencoba fitur baru sebelum masuk stable. Download stable v1.2.0 di atas tetap pilihan utama untuk pemakaian harian.
 
-**[Download UangKu v1.1.0-canary.1 (pre-release)](https://github.com/minaverse/uangku/releases/tag/v1.1.0-canary.1)**
+[![Download UangKu Canary](docs/button-canary.png)](https://github.com/minaverse/uangku/releases/tag/v1.1.0-canary.1)
 
 Fitur khusus canary:
 
