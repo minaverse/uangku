@@ -4,7 +4,7 @@
 
 # UangKu
 
-**Aplikasi money tracker Android yang full offline, tanpa login, tanpa iklan.**
+**Aplikasi money tracker Android tanpa login, tanpa iklan, data tersimpan lokal di HP kamu.**
 Catat pemasukan dan pengeluaran, atur budget, kejar target tabungan, dan scan struk langsung di HP kamu.
 
 [![Release](https://img.shields.io/github/v/release/minaverse/uangku?style=for-the-badge&label=Release&color=6366F1)](https://github.com/minaverse/uangku/releases/latest)
@@ -18,7 +18,7 @@ Catat pemasukan dan pengeluaran, atur budget, kejar target tabungan, dan scan st
 ![UangKu](docs/thumbnail-landscape.png)
 
 <p align="center">
-UangKu adalah money tracker offline tanpa login. Semua data tersimpan lokal di HP kamu, tanpa izin internet. Catat pemasukan dan pengeluaran, kelola banyak dompet, buat budget dan target tabungan, scan struk, import mutasi bank dan e-wallet, lalu lihat laporan total asetmu dalam satu tempat.
+UangKu adalah money tracker tanpa login. Semua data tersimpan lokal di HP kamu; internet hanya dipakai untuk cek update dan kurs mata uang. Catat pemasukan dan pengeluaran, kelola banyak dompet, buat budget dan target tabungan, scan struk, import mutasi bank dan e-wallet, lalu lihat laporan total asetmu dalam satu tempat.
 </p>
 
 ## Tampilan
@@ -44,26 +44,28 @@ UangKu adalah money tracker offline tanpa login. Semua data tersimpan lokal di H
 - **Pengingat Tagihan** — catat tagihan bulanan sekali, diingatkan H-1 dan hari jatuh tempo, bayar langsung tercatat sebagai pengeluaran
 - **Widget layar utama** — kartu Total Saldo seperti di Home: saldo, perubahan bulan ini, pemasukan, dan pengeluaran sekilas pandang
 - **Tema Kartu** — pilihan warna, enam tema grafis (Hutan, Pantai, Sakura, Ninja, Mobil, Future Robot), wallpaper foto sendiri dengan crop presisi, efek gradient liquid glass yang bisa dimatikan (tampilan flat seperti semula), dan avatar profil custom dari foto
-- **Bahasa Indonesia / English** dan **tampilan Terang / Gelap / mengikuti Sistem**
+- **8 bahasa** — Indonesia, English, 日本語, 中文， العربية (RTL), Português, Español, Basa Jawa dan **tampilan Terang / Gelap / mengikuti Sistem**
 - **Kunci aplikasi** dengan PIN, sembunyikan saldo (menetap sampai kamu tampilkan lagi), backup dan restore data lokal (JSON)
 - **Import mutasi bank & e-wallet** — dari PDF, CSV, atau gambar, diperiksa dulu sebelum disimpan
 - **Biometric unlock**, edit dompet, dan multi-currency
 - **Kontak support** langsung dari aplikasi via Telegram [Minaverse Dev](https://t.me/minaverse_dev)
-- **Full offline tanpa login** — tidak ada izin internet, semua data tersimpan di HP kamu
+- **Cek update di aplikasi** — dari halaman Tentang UangKu, termasuk opsi ikut versi Canary
+- **Kurs mata uang online** — untuk dompet mata uang asing, diperbarui manual dari Kelola Dompet
+- **Data lokal tanpa login** — internet hanya untuk cek update dan kurs; data keuangan tidak pernah meninggalkan HP
 
 ## Download
 
 Unduh APK terbaru dari halaman Release:
 
-[![Download UangKu Stable v1.3.0](docs/button-stable.png)](https://github.com/minaverse/uangku/releases/tag/v1.3.0)
+[![Download UangKu Stable v1.4.0](docs/button-stable.png)](https://github.com/minaverse/uangku/releases/tag/v1.4.0)
 
 Syarat: **Android 14 ke atas**. Ukuran APK sekitar 24 MB. Install langsung menimpa versi sebelumnya, data tetap aman.
 
 ## Canary
 
-Versi canary adalah build prerelease untuk mencoba fitur baru sebelum masuk stable. Download stable v1.3.0 di atas tetap pilihan utama untuk pemakaian harian.
+Versi canary adalah build prerelease untuk mencoba fitur baru sebelum masuk stable. Download stable v1.4.0 di atas tetap pilihan utama untuk pemakaian harian.
 
-[![Download UangKu Canary v1.3.0-canary.1](docs/button-canary.png)](https://github.com/minaverse/uangku/releases/tag/v1.3.0-canary.1)
+[![Download UangKu Canary v1.4.0-canary.1](docs/button-canary.png)](https://github.com/minaverse/uangku/releases/tag/v1.4.0-canary.1)
 
 Fitur khusus canary:
 
@@ -85,7 +87,7 @@ Peringatan risiko:
 
 ## Privasi
 
-UangKu tidak meminta izin internet sama sekali. Data keuanganmu tidak pernah meninggalkan HP, kecuali file backup yang kamu ekspor sendiri.
+Data keuanganmu tidak pernah meninggalkan HP, kecuali file backup yang kamu ekspor sendiri. Internet hanya dipakai saat kamu cek update (versi aplikasi) dan memperbarui kurs (kode mata uang saja, tanpa nominal atau saldo).
 
 ## Contributing
 
