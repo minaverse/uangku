@@ -14,12 +14,7 @@ Catat pemasukan dan pengeluaran, atur budget, kejar target tabungan, dan scan st
 [![Android 14+](https://img.shields.io/badge/Android-14%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/minaverse/uangku/releases/latest)
 [![Offline](https://img.shields.io/badge/100%25-Offline-8B5CF6?style=for-the-badge)](https://github.com/minaverse/uangku)
 
-[Download](#download) · [Features](#fitur) · [Contributing](#contributing) · [Disclaimer](#disclaimer)
-
-[![CI](https://github.com/minaverse/uangku/actions/workflows/android.yml/badge.svg)](https://github.com/minaverse/uangku/actions/workflows/android.yml)
-![Kotlin](https://img.shields.io/badge/Kotlin-2.5-7F52FF?logo=kotlin&logoColor=white)
-![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)
-![No Internet Permission](https://img.shields.io/badge/Internet%20Permission-None-success)
+[Download](#download) · [Features](#fitur) · [Technology](#teknologi) · [Contributing](#contributing) · [Disclaimer](#disclaimer)
 
 </div>
 
