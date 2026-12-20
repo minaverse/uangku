@@ -65,10 +65,15 @@ Syarat: **Android 14 ke atas**. Ukuran APK sekitar 24 MB. Install langsung menim
 
 Versi canary adalah build prerelease untuk mencoba fitur baru sebelum masuk stable. Download stable v1.4.0 di atas tetap pilihan utama untuk pemakaian harian.
 
-[![Download UangKu Canary v1.4.0-canary.1](docs/button-canary.png?v=140)](https://github.com/minaverse/uangku/releases/tag/v1.4.0-canary.1)
+[![Download UangKu Canary v1.5.0-canary.1](docs/button-canary.png?v=150)](https://github.com/minaverse/uangku/releases/tag/v1.5.0-canary.1)
 
-Fitur khusus canary:
+Baru di canary v1.5.0-canary.1 (belum ada di stable):
 
+- **Split Bill** — scan struk atau input manual, pajak/biaya bisa diedit, bagi proporsional, share ke WhatsApp
+- **Hutang Piutang** — catat hutang/piutang, cicilan, dan pengingat jatuh tempo, terhubung dengan Split Bill
+- **Your Recap** — rangkuman keuangan tahunan gaya story di akhir tahun, bisa dibagikan per halaman
+- **Onboarding baru** yang bisa dilewati dan **kategori otomatis** dari riwayat transaksimu
+- **Android 10 ke atas** — canary sekarang bisa diinstall mulai Android 10 (stable v1.4.0 tetap Android 14 ke atas)
 - **Auto-detect transaksi** dari notifikasi bank dan e-wallet, masuk antrean review sebelum disimpan
 
 Peringatan risiko:
