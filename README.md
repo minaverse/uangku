@@ -32,7 +32,10 @@ UangKu adalah money tracker tanpa login. Semua data tersimpan lokal di HP kamu; 
 
 ## Fitur
 
-- **Catat transaksi cepat** — tombol + membuka pilihan Tambah Manual, Scan Struk, atau Pindah Saldo; multi-transaksi dalam sekali simpan, kalkulator bawaan, dan transaksi berulang bulanan
+- **Catat transaksi cepat** — tombol + membuka pilihan Tambah Manual, Scan Struk, Split Bill, atau Import Mutasi; multi-transaksi dalam sekali simpan, kalkulator bawaan, transaksi berulang bulanan, dan kategori otomatis dari riwayatmu
+- **Split Bill** — scan struk atau input manual, pajak/biaya (PB1, PPN, service, custom) bisa diedit persen atau nominal, bagi proporsional, tip dan pembulatan, share hasil ke WhatsApp, riwayat split tersimpan
+- **Hutang Piutang** — catat hutang/piutang per orang, cicilan dibatasi sisa, pengingat jatuh tempo H-1 dan hari H, terhubung dengan Split Bill (yang belum bayar otomatis jadi piutang), ada section tersendiri di Laporan dan ekspor PDF
+- **Your Recap** — rangkuman keuangan tahunan gaya story di akhir tahun (Desember–Januari), bisa dibagikan atau diunduh per halaman maupun laporan penuh
 - **Scan struk lokal** — foto atau pilih gambar struk, total dan nama toko dibaca langsung di HP (ML Kit on-device), kamu periksa dulu sebelum disimpan
 - **Laporan keuangan** — periode Bulan/Kuartal/Tahun, perbandingan periode sebelumnya, grafik arus kas 6 bulan, pengeluaran terbesar, insight lokal, ekspor PDF dan CSV
 - **Total Aset & Komposisi Aset** — kartu total aset dan donut komposisi per dompet di tab Laporan, di atas laporan pemasukan/pengeluaran bulanan
@@ -57,24 +60,21 @@ UangKu adalah money tracker tanpa login. Semua data tersimpan lokal di HP kamu; 
 
 Unduh APK terbaru dari halaman Release:
 
-[![Download UangKu Stable v1.4.0](docs/button-stable.png?v=140)](https://github.com/minaverse/uangku/releases/tag/v1.4.0)
+[![Download UangKu Stable v1.5.0](docs/button-stable.png?v=150)](https://github.com/minaverse/uangku/releases/tag/v1.5.0)
 
-Syarat: **Android 14 ke atas**. Ukuran APK sekitar 24 MB. Install langsung menimpa versi sebelumnya, data tetap aman.
+Baru di stable v1.5.0: Split Bill, Hutang Piutang, Your Recap, onboarding baru yang bisa dilewati, kategori otomatis, pop-up konfirmasi hapus, dan dukungan **Android 10 ke atas**.
+
+Syarat: **Android 10 ke atas**. Ukuran APK sekitar 24 MB. Install langsung menimpa versi sebelumnya, data tetap aman.
 
 ## Canary
 
-Versi canary adalah build prerelease untuk mencoba fitur baru sebelum masuk stable. Download stable v1.4.0 di atas tetap pilihan utama untuk pemakaian harian.
+Versi canary adalah build prerelease untuk mencoba fitur baru sebelum masuk stable. Download stable v1.5.0 di atas tetap pilihan utama untuk pemakaian harian.
 
 [![Download UangKu Canary v1.5.0-canary.1](docs/button-canary.png?v=150)](https://github.com/minaverse/uangku/releases/tag/v1.5.0-canary.1)
 
-Baru di canary v1.5.0-canary.1 (belum ada di stable):
+Canary v1.5.0-canary.1 berisi fitur yang sama dengan stable v1.5.0 (Split Bill, Hutang Piutang, Your Recap, onboarding baru, kategori otomatis, Android 10 ke atas), ditambah satu fitur khusus canary:
 
-- **Split Bill** — scan struk atau input manual, pajak/biaya bisa diedit, bagi proporsional, share ke WhatsApp
-- **Hutang Piutang** — catat hutang/piutang, cicilan, dan pengingat jatuh tempo, terhubung dengan Split Bill
-- **Your Recap** — rangkuman keuangan tahunan gaya story di akhir tahun, bisa dibagikan per halaman
-- **Onboarding baru** yang bisa dilewati dan **kategori otomatis** dari riwayat transaksimu
-- **Android 10 ke atas** — canary sekarang bisa diinstall mulai Android 10 (stable v1.4.0 tetap Android 14 ke atas)
-- **Auto-detect transaksi** dari notifikasi bank dan e-wallet, masuk antrean review sebelum disimpan
+- **Auto-detect transaksi** dari notifikasi bank dan e-wallet, masuk antrean review sebelum disimpan (tidak ada di stable)
 
 Peringatan risiko:
 
